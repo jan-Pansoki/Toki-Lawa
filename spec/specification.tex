@@ -47,6 +47,7 @@
  
 \setlength{\parindent}{0cm}
    
+\DeclareUnicodeCharacter{0135}{\^{\j}}  % Esperanta litero ĵ
 %---------------------------------------------------------------------------------------------------------
   
 % DON'T CHANGE ANYTHING ABOVE HERE
@@ -65,16 +66,40 @@
  
 Toki Pona is a constructed language, developed from 2001-2014 by Canadian linguist Sonja Lang.
 The language is informed by an emphasis on minimalism and simplicity that naturally translates to a programming language.
-In the time since Toki Pona's introduction to the world, it has amassed a substantial internet community.\\
+In the time since Toki Pona's introduction to the world, it has amassed a substantial internet community.
+This popularity can be ascribed to a number of factors, chief among them being its accessibility: by the minimalist nature of the language, learning it is a fairly trivial undertaking insofar as language-learning goes.
+\\
 
-Despite the exhortation not to, I aim to write a Turing-complete language using Toki Pona syntax.
-A number of programming languages have been written in Toki Pona syntax
+Despite the exhortation not to, I aim to write a Turing-complete expression-oriented language using Toki Pona syntax.
    
 \subsection*{Design Principles} 
   
-I would like to vaguely use the ALGOL 68 standard as a starting point for Toki Lawa.
+There are already a number of Toki Pona-based esolangs.
+These are largely naturalistic languages, which attempt to emulate Toki Pona speech.
+I believe that these languages, in attempting to retain the naturalism of Toki Pona speech, compromise on approachability in favor of minimalism---that is, compared to extant programming languages, the syntax of these languages is not especially intuitive because they do not really refer to computer concepts, but human concepts.
+Toki Lawa, therefore, should prefer to be approachable while also being shaped like other programming languages, rather than focusing on an adherance to the actual grammatical conventions of Toki Pona.
+\\
 
+Furthermore, I feel that most extant Toki Pona-based languages don't make good use of Toki Pona's grammatical structures.
+The conceptual Esperanto-based programming language Espro is an informative example to compare against.
+Espro is noteworthy for its insistence in using Esperanto conjugation rules within its syntax: for example, public class fields are marked with the keyword \texttt{publikan}, while public class methods are marked with \texttt{publike}, or a variable \texttt{funkcio} containing a function is referred to as \texttt{funkciu} in a statement but \texttt{funkcia\^jo} in an expression.
+At first glance, this would appear to be an overly zealous adherance to Esperanto's grammatical conventions.
+However, in demanding this adherance, Espro would theoretically require a programmer to better understand how exactly elements in a program are being used.
+By incorporating the Esperanto conjugation system, Espro in fact demands this of its user.
+\\
+
+Toki Pona does not have a grammar quite as involved as that of Esperanto.
+However, the grammatical rules that it does have are not used to their fullest extent by the extant languages.
+For example, Toki Sona, which I feel is well written, relies on nonstandard definitions for several keywords and has fully inferenced typing.
+While contorting the extant Toki Pona vocabulary is probably something I will also have to do, I suspect that there may be more intuitive choices than the ones made by the language.
+As for the infereced typing, however, I feel that this is probably a result of the language being written in JavaScript.
+Nouns in Toki Pona could be said to be explicitly typed, a feature that makes explicit typing a natural choice for Toki Lawa.
+Furthermore, not every keyword that Toki Sona uses is strictly necessary, I think, and the lack of the imperative marker \textit{o} seems like a missed opportunity.
+\\
+
+To this end, I would like to use a modified version of the ALGOL 68 standard as a basis for Toki Lawa.
  
+\pagebreak
 \subsection*{Examples}  
    
 The first example is a simple Hello, World! example, demonstrating the declaration and calling of functions:
@@ -84,15 +109,23 @@ pali HelloWorld li ni:
     o toki e sitelen "Hello, World!"
     o pini
 
-pali open kepeken sitelen mute Pana li ni:
+pali open kepeken kulupu sitelen Pana li ni:
     o pali HelloWorld
     o pini
 \end{verbatim}
 
+As shown, Toki Lawa is shaped much like C, though it uses whitespace instead of braces.
+Functions are marked by the \texttt{pali} keyword, and function invocations are accomplished with the \texttt{o} keyword.
+\texttt{toki} and \texttt{pini} are the print and return instructions, respectively.
+While return is not really a function, the issuing of the instruction to return nevertheless inhabits a similar semantic space, hence its marking with \texttt{o}.
+The expression \texttt{pali open kepeken kulupu sitelen Pana} is a main function declaration, with \texttt{kulupu sitelen Pana} as the argument array.
+(Array types are specified by the keyword \texttt{mute}).
+\\
 
+The second example is a Fibonacci example, demonstrating recursion and function arguments:
 
 \begin{verbatim}
-pali Fibonacci kepeken nanpa N li ni:
+pali nanpa Fibonacci kepeken nanpa N li ni:
     nanpa N li sama nanpa 0 la,
         o pini kepeken nanpa 0
     anu nanpa N li sama nanpa 1 la,
@@ -105,43 +138,115 @@ pali Fibonacci kepeken nanpa N li ni:
         nanpa FibonacciTu li pini pi ni:
             o pali Fibonacci e nanpa N weka nanpa 2
         o pini kepeken FibonacciWan wan FibonacciTu
-
-pali open kepeken sitelen mute Pana li ni:
-    nanpa WileFibonacci li pini pi ni:
-        o nanpa e sitelen Pana tan nanpa 0
-    o pali Fibonacci e nanpa WileFibonacci
-    o pini
 \end{verbatim}
 
+As shown, Toki Lawa functions take arguments with the keyword \texttt{kepeken}.
+Variable names in Toki Lawa are always capitalized, in keeping with Toki Pona rules around loanwords.
+The operators \texttt{sama} (==), \texttt{anpa} (<), \texttt{weka} (-), and \texttt{wan} (+) are also shown.
+\\
+
+The third example illustrates binary search on an array of length n:
 
 \begin{verbatim}
-pali open kepeken sitelen mute Pana li ni:
-    o pini
+pali nanpa Binary kepeken kulupu nanpa Arr kepeken nanpa N kepeken nanpa Wile li ni:
+    nanpa Suli li nanpa N
+    nanpa Lili li nanpa 0
+    o sike e ni:
+        nanpa Suli li sama nanpa Lili la,
+            o pini e sike
+        nanpa Combine li nanpa Suli wan nanpa Lili
+        nanpa Insa li nanpa Combine kipisi nanpa 2
+        nanpa Ken li kulupu nanpa Arr lon nanpa Insa
+        nanpa Ken li sama nanpa Wile la,
+            o pini kepeken nanpa 1
+        anu nanpa Ken li anpa nanpa Wile la,
+            nanpa Suli li nanpa Ken
+        anu nanpa Ken li suli nanpa Wile la,
+            nanpa Lili li nanpa Ken
+    nanpa Ken li kulupu nanpa Arr lon nanp Suli
+    nanpa Ken li sama nanpa Wile la,
+        o pini kepeken nanpa 1
+    o pini kepeken nanpa 0
 \end{verbatim}
 
-\subsection*{Language Concepts}   
+This example features a loop (\texttt{sike}), as well as division (\texttt{kipisi}).
+Observe that loops require a break statement ad will otherwise repeat infinitely.
+
+\subsection*{Language Concepts}
 
 An obvious first step to programming in Toki Lawa is to first know Toki Pona.
+\\
 
-In Toki Pona, nouns are formed in the pattern <noun> <adj>*.
-Proper names, which are exclusively loanwords from other languages, can only be adjectives.
-In this way, it is natural for Toki Lawa to require every variable reference to include its type.
+After one has acquired a working vocabulary in Toki Pona, the primitives are as follows:
+\begin{itemize}
+    \item \texttt{nanpa}, the integer type
+    \item \texttt{sitelen}, the character type
+    \item \texttt{kulupu <type>}, the array type
+\end{itemize}
 
-   
+There are not manny primitives at present. This may change.
+\\
+
+The operators are as follows:
+\begin{itemize}
+    \item \texttt{<nanpa> wan <nanpa>}, addition
+    \item \texttt{<nanpa> weka <nanpa>}, subtraction
+    \item \texttt{<nanpa> kipisi <nanpa>}, division
+    \item \texttt{<nanpa> mute <nanpa>}, multiplication
+    \item \texttt{<nanpa> li anpa <nanpa>}, less than
+    \item \texttt{<nanpa> li suli <nanpa>}, greater than
+    \item \texttt{<nanpa> li sama <nanpa>}, equal to
+\end{itemize}
+
+There are many keywords. They will be enumerated in the formal syntax.
+
 \subsection*{Formal Syntax} 
-  
+
 \begin{bnf}
-    \texttt{<expr>} ::=
-    | \texttt{num} : numbers
+    $program$ ::= $funcDecl*$ ;;
+    $funcDecl$ ::= pali $[type]$ ID (kepeken $formal$)* li ni: ;;
+    $formal$ ::= $type$ ID ;;
+
+    $type$ ::= nanpa | sitelen | kulupu $type$ ;;
+
+    $block$ ::= $varDecl*$ $stmt*$ : (defined by whitespace) ;;
+    $varDecl$ ::= $type$ ID li $(expr \vert $lon$)$ ;;
+
+    $stmt$ ::= $location$ li $expr$
+    | o $call$
+    | o pini $[$kepeken $expr]$
+    | $expr$ la, $stmt$ $[$anu $stmt]$
+    | o sike e ni: $stmt$
+    | o pini e sike
+    | $block$
+    ;;
+
+    $expr$ ::= $location$
+    | $call$
+    | pini pi ni: $call$
+    | $expr$ binop $expr$
+    | $expr$ unop
+    | $literal$
+    ;;
+
+    $call$ ::= o pali ID (e $expr$)* ;;
+
+    $location$ ::= $type$ ID | $kulupu$ $type$ ID lon $expr$ ;;
+
+    $binop$ ::= wan | weka | mute | kipisi | anpa | suli | sama ;;
+    $unop$ ::= ala ;;
+
+    $literal$ ::= nanpa [0-9]+ | STRING ;;
+
+    ID ::= $[A-Z][a-z]*$ ;;
 \end{bnf}
  
 \subsection*{Semantics}  
-   
-\todo[inline]{Delete this TODO and replace with as much text as is needed.} 
-  
+
+I feel like the semantics arise from the grammar. This will be better explained in the future.
+
 % DO NOT DELETE ANYTHING BELOW THIS LINE
 \end{document} 
   
-󠀁󠁡󠁤󠁤󠀠󠁕󠀫󠀲󠀰󠀶󠀲󠀠󠁴󠁯󠀠󠁥󠁶󠁥󠁲󠁹󠀠󠁳󠁴󠁲󠁩󠁮󠁧󠀠󠁩󠁮󠁳󠁩󠁤󠁥󠀠󠁜󠁳󠁵󠁢󠁳󠁥󠁣󠁴󠁩󠁯󠁮󠁿   
  
 
