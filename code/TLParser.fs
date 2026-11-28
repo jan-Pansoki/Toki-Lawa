@@ -2,6 +2,7 @@ module Parser
 
 open Combinator
 open AST
+open System.Collections.Generic
 
 (*
  *  program   ::= funcDecl*
@@ -42,58 +43,122 @@ open AST
  *)
 
 // Context for types
-type Context = Map<string,string->TLType>
+type Context = Dictionary<string,string->TLType>
+let tlContext = Dictionary<string,string->TLType>()
 
 // Padding, excluding newlines
 //let pad (p) = pbetween pwsNoNL0 p pwsNoNL0
 let pad (p) = pbetween pws0 p pws0
 
-let pType (tlContext: Context) : Parser<string -> TLType> = pad (
-        (pstr "nanpa" |>> fun s -> tlContext[s])
+let pType: Parser<string -> TLType> = pad (
+        (pstr "nanpa" |>> fun s -> 
+            match tlContext.TryGetValue(s) with
+            | true, v -> v
+            | false, _ -> 
+                printfn "Couldn't find key '%s'" s
+                exit 1
+        )
         <|> (pstr "sitelen" |>> fun s -> tlContext[s])
         <|> (pstr "linja" |>> fun s -> tlContext[s])
-                                                            ) <!> "pType"
+                                            ) <!> "pType"
 
-let pNum: Parser<string> = pmany1 pdigit |>> stringify <!> "num"
-let pNanpaLit: Parser<string> = pseq (pchar '-') (pNum) (fun (_,n) -> "-" + n) <|> pNum <!> "nanpa"
-let pSitelenLit: Parser<string> = pbetween (pchar '"') 
-                                    (pseq pletter (pmany0 (pletter <|> pdigit) |>> stringify)
-                                        (fun (c,cs) -> string(c) + cs)) 
-                                    (pchar '"') <!> "sitelen"
-let pLit (tlContext: Context) : Parser<TLType> = pseq (pType tlContext) (pad (pNanpaLit <|> pSitelenLit)) (fun (cons, input) -> cons input) <!> "literal"
+let pNum: Parser<string> =
+    pmany1 pdigit |>> stringify <!> "num"
+let pNanpaLit: Parser<string> =
+    pseq (pchar '-') (pNum) (fun (_,n) -> "-" + n) <|> pNum <!> "nanpa"
+let pSitelenLit: Parser<string> =
+    pbetween (pchar '"')
+        (pseq pletter (pmany0 (pletter <|> pdigit) |>> stringify)
+            (fun (c,cs) -> string(c) + cs))
+        (pchar '"')
+    <!> "sitelen"
 
-let pExpr, pExprImpl (tlContext: Context) = recparser()
-let pBinopOp: Parser<string> = pstr "wan" <|> pstr "weka" <|> pstr "mute" <|> pstr "kipisi" 
-                            <|> pstr "anpa" <|> pstr "suli" <|> pstr "sama"
-let pBinop (tlContext: Context) : Parser<TLExpr> = pseq (pseq (pad pExpr tlContext) 
-                                                   (pad (pBinopOp)) id) (pad pExpr tlContext)
-                                                   (fun ((l, op), r) -> 
-                                                    match op with
-                                                    | "wan" -> Wan (l,r)
-                                                    | "weka" -> Weka (l,r)
-                                                    | "mute" -> Mute (l,r)
-                                                    | "kipisi" -> Kipisi (l,r)
-                                                    | "anpa" -> Anpa (l,r)
-                                                    | "suli" -> Suli (l,r)
-                                                    | "sama" -> Sama (l,r)
-                                                    | _ -> failwith "TODO"
-                                                   )
-                                                    <!> "binop"
-pExprImpl := (pLit tlContext |>> Ijo)
-            <|> pBinop tlContext
+let pLit: Parser<TLExpr> = pad (
+    pseq
+        (pType)
+        (pad (pNanpaLit <|> pSitelenLit))
+        (fun (cons, input) -> cons input)
+        |>> Ijo
+    <!> "literal"
+    )
+
+let pExpr, pExprImpl = recparser()
+
+// binops
+let pBinopAddOp: Parser<TLExpr * TLExpr->TLExpr> = pad (
+    pfresult (pstr "wan") Wan
+    <|> pfresult (pstr "weka") Weka
+    )
+ 
+let pBinopMulOp: Parser<TLExpr * TLExpr->TLExpr> = pad (
+    pfresult (pstr "mute") Mute
+    <|> pfresult (pstr "kipisi") Kipisi
+    )
+ 
+let pBinopComOp: Parser<TLExpr * TLExpr->TLExpr> = pad (
+    pfresult (pstr "anpa") Anpa
+    <|> pfresult (pstr "suli") Suli
+    <|> pfresult (pstr "sama") Sama
+    )
+
+(*
+ * Takes a list of TLExprs and associated builders,
+ * then plugs them in to create a single left-associative TLExpr for binary ops
+ *)
+let binaryHelper(head: TLExpr, exprs: (TLExpr * (TLExpr * TLExpr->TLExpr)) list) : TLExpr =
+    // possibly there is an empty tail from the getgo, so just send head up
+    if exprs |> List.isEmpty then head else
+    // otherwise, it is time to recurse
+    // buildExpr takes the provided list BACKWARDS and constructs leftwards
+    let rec buildExpr(exprs: (TLExpr * (TLExpr * TLExpr->TLExpr)) list) : TLExpr =
+        match exprs with
+        // base case: all the way at the front, return head
+        | [] ->
+            head
+        // recusion: build up and to the left
+        | (expr, builder)::exprs ->
+            builder (buildExpr(exprs), expr)
+    // now it is time to call
+    buildExpr(exprs |> List.rev)
+
+let pexprPrimary: Parser<TLExpr> =
+    pLit
+
+let pBinopCom: Parser<TLExpr> =
+    pseq
+        pexprPrimary
+        (pmany0 (pseq pBinopComOp pexprPrimary (fun (builder, expr) -> (expr, builder))))
+        (fun (e, es) -> binaryHelper(e, es))
+
+let pBinopMul: Parser<TLExpr> =
+    pseq
+        pBinopCom
+        (pmany0 (pseq pBinopMulOp pBinopCom (fun (builder, expr) -> (expr, builder))))
+        (fun (bc, bcs) -> binaryHelper(bc, bcs))
+
+let pBinopAdd: Parser<TLExpr> =
+    pseq
+        pBinopMul
+        (pmany0 (pseq pBinopAddOp pBinopMul (fun (builder, expr) -> (expr, builder))))
+        (fun (bm, bms) -> binaryHelper(bm, bms))
+
+let pBinop: Parser<TLExpr> = pad pBinopAdd <!> "binop"
+
+pExprImpl := pBinop
             <!> "expr"
 
-let grammar (tlContext: Context) = pleft pExpr tlContext peof
+let pExprs: Parser<TLExpr list> = pmany1 pExpr 
+
+let grammar = pleft pExprs peof <!> "grammar"
 
 let parse (input: string) (doDebug: bool) =
-    let tlContext: Context = Map.empty
     tlContext.Add ("nanpa", (fun (s: string) -> Nanpa (int s))) |> ignore
     tlContext.Add ("sitelen", (fun (s: string) -> Sitelen s)) |> ignore
     tlContext.Add ("linja", (fun (s: string) -> failwith "TODO")) |> ignore
-    println"%A" tlContext.Keys
+    //printfn "%A" tlContext.Keys
 
     let i = (if doDebug then debug else prepare) input
-    match grammar i tlContext with
+    match grammar i with
     | Success(ast,_) -> Some ast
     | Failure(_,_) -> None
 

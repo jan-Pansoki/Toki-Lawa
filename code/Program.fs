@@ -1,5 +1,6 @@
 ﻿open Parser
 open Eval
+open AST
 open System.IO
 
 let usage() =
@@ -31,7 +32,12 @@ let main argv =
     // Try eval
     match ast with
     | Some(ast) ->
-        eval ast Map.empty |> ignore
+        let result, env = eval ast Map.empty
+        match result with
+        | Ijo (Nanpa n) ->
+            printfn "%d" n
+        | _ ->
+            printfn "?"
         0
     | None ->
         printfn "Invalid program."
