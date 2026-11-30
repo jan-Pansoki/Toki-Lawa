@@ -180,8 +180,9 @@ An obvious first step to programming in Toki Lawa is to first know Toki Pona.
 After one has acquired a working vocabulary in Toki Pona, the primitives are as follows:
 \begin{itemize}
     \item \texttt{nanpa}, the integer type
+    \item \texttt{ken}, the boolean type
     \item \texttt{sitelen}, the character type
-    \item \texttt{kulupu <type>}, the array type
+    \item \texttt{linja <type>}, the array type
 \end{itemize}
 
 There are not manny primitives at present. This may change.
@@ -243,7 +244,17 @@ There are many keywords. They will be enumerated in the formal syntax.
  
 \subsection*{Semantics}  
 
-There are two primitive types: \texttt{nanpa} (integer) and \texttt{sitelen} (character).
+There are only a few primitive types, much like in C: \texttt{nanpa} (integer), \texttt{sitelen} (character), \texttt{ken} (bool), and \texttt{linja} (array).
+The Toki Pona word \textit{linja} literally means ``string" or ``flexible thing," making it a natural choice for an array type, which is flexible in composition and consisting of ``strung-together" elements.
+\\
+
+combining forms
+\\
+
+Toki Lawa programs are evaluated from top down, with execution beginning at the main function.
+\\
+
+i/o
 
 % DO NOT DELETE ANYTHING BELOW THIS LINE
 \end{document} 

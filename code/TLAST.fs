@@ -1,9 +1,15 @@
 module AST
 
+type KenType =
+    | lon  = 0
+    | powe = 1
+
 type TLType =
 | Nanpa of int
-| Sitelen of string
-| Linja of TLType list
+| Ken of bool
+| Sitelen of char
+| LinjaSitelen of string
+| Linja of TLType array
 
 type BinExpr = TLExpr * TLExpr
 and TLExpr =
@@ -15,16 +21,9 @@ and TLExpr =
 | Anpa of BinExpr
 | Suli of BinExpr
 | Sama of BinExpr
+| ID of string
 
-(*
-type Binop =
-| wan = 0
-| weka = 1
-| mute = 2
-| kipisi = 3
-| anpa = 4
-| suli = 5
-| sama = 6
-*)
-
-//type BinopTail = string * TLExpr
+type ValType =
+| ArrLoc of string * TLExpr
+| VarLoc of string
+| Lit of string
