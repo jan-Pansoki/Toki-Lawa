@@ -69,7 +69,6 @@ open System.Collections.Generic
  *             |  pini pi ni: o <call>
  *             |  expr binop expr
  *             |  expr unop
- *             |  literal
  *
  *  locOrLit  ::= type <val>
  *  val       ::= ID <maybeArr>
@@ -88,17 +87,16 @@ open System.Collections.Generic
  *)
 
 // Context for types
-type Context = Dictionary<string,string->TLType>
 let tlContext = Dictionary<string,string->TLType>()
 
 // Padding, excluding newlines
-//let pad (p) = pbetween pwsNoNL0 p pwsNoNL0
-let pad (p) = pbetween pws0 p pws0
+let pad (p) = pbetween pwsNoNL0 p pwsNoNL0
+//let pad (p) = pbetween pws0 p pws0
 
 // recursive parsers, as needed
 let pExpr, pExprImpl = recparser()
 
-let pType: Parser<string -> TLType> = pad (
+let pType: Parser<string->TLType> = pad (
     (pstr "nanpa"
     <|> pstr "sitelen"
     <|> pstr "linja sitelen"
@@ -127,6 +125,7 @@ let pLinjaSitelenLit: Parser<string> =
         (pchar '"')
     <!> "linja sitelen"
 
+// literals and locations
 let pID: Parser<string> =
     pseq
         pupper
@@ -141,7 +140,7 @@ let pmaybeArr: Parser<option<TLExpr>> =
 
 let pLit: Parser<ValType> =
     pad (
-        pNanpaLit <|> pSitelenLit <|> pLinjaSitelenLit) |>> Lit
+        pNanpaLit <|> pSitelenLit <|> pLinjaSitelenLit) |>> LitVal
     <!> "literal"
 
 let pVal: Parser<ValType> =
@@ -167,8 +166,8 @@ let pLocOrLit: Parser<TLExpr> =
         (fun (itemType, itemVal) ->
             match itemVal with
             | ArrLoc (arr, loc) -> failwith "TODO"
-            | VarLoc varID -> failwith "TODO"
-            | Lit lit -> Ijo (itemType lit)
+            | VarLoc varID -> Var (itemType, varID)
+            | LitVal lit -> Lit (itemType lit)
         )
 
 // binops
@@ -182,10 +181,26 @@ let pBinopMulOp: Parser<TLExpr * TLExpr->TLExpr> = pad (
     <|> pfresult (pstr "kipisi") Kipisi
 )
  
-let pBinopComOp: Parser<TLExpr * TLExpr->TLExpr> = pad (
-    pfresult (pstr "anpa") Anpa
-    <|> pfresult (pstr "suli") Suli
-    <|> pfresult (pstr "sama") Sama
+let pBinopComOp: Parser<TLExpr * TLExpr->TLExpr> =
+    pright
+        (pad (pstr "li"))
+        (pad (
+            pfresult (pstr "anpa") Anpa
+            <|> pfresult (pstr "suli") Suli
+            <|> pfresult (pstr "sama") Sama
+        ))
+
+// assignment
+let pLi: Parser<TLExpr> = pad(
+    pseq
+        pLocOrLit
+        (pright (pad (pstr "li")) pExpr)
+        (fun (locOrLit, expr) ->
+    match locOrLit with
+    | Lit _ -> failwith "PAKALA: pali Assign li ken sitelen ala tawa ijo awen!"
+    | Var (_,_) -> Li (locOrLit, expr)
+    | _ -> failwith "PAKALA: nasa li lon!"
+        )
 )
 
 (*
@@ -234,9 +249,20 @@ let pBinop: Parser<TLExpr> = pad pBinopAdd <!> "binop"
 pExprImpl := pBinop
             <!> "expr"
 
-let pExprs: Parser<TLExpr list> = pmany1 pExpr 
+//let pExprs: Parser<TLExpr list> = pmany1 pExpr 
 
-let grammar = pleft pExprs peof <!> "grammar"
+let pBlock, pBlockImpl = recparser()
+
+let pStmt: Parser<TLExpr> =
+    pLi
+    <!> "stmt"
+
+pBlockImpl :=
+    pmany0
+        (pleft pStmt pnl)
+    |>> Block <!> "block"
+
+let grammar = pleft (pleft pBlock pws0) peof <!> "grammar"
 
 let parse (input: string) (doDebug: bool) =
     // add primitive types to context
@@ -254,6 +280,8 @@ let parse (input: string) (doDebug: bool) =
 
     let i = (if doDebug then debug else prepare) input
     match grammar i with
-    | Success(ast,_) -> Some ast
+    | Success(ast,_) -> 
+        if doDebug then printfn "%A" ast
+        Some ast
     | Failure(_,_) -> None
 

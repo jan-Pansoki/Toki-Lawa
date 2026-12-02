@@ -13,7 +13,7 @@ type TLType =
 
 type BinExpr = TLExpr * TLExpr
 and TLExpr =
-| Ijo of TLType
+| Lit of TLType
 | Wan of BinExpr
 | Weka of BinExpr
 | Mute of BinExpr
@@ -21,9 +21,11 @@ and TLExpr =
 | Anpa of BinExpr
 | Suli of BinExpr
 | Sama of BinExpr
-| ID of string
+| Var of varType: (string->TLType) * name: string
+| Li of name: TLExpr * e: TLExpr
+| Block of TLExpr list
 
 type ValType =
 | ArrLoc of string * TLExpr
 | VarLoc of string
-| Lit of string
+| LitVal of string

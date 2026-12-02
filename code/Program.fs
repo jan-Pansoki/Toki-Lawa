@@ -29,15 +29,25 @@ let main argv =
     // Try parse
     let ast = parse input do_debug
 
-    // Try eval
     match ast with
     | Some(ast) ->
-        let result, env = eval ast Map.empty
-        match result with
-        | Ijo (Nanpa n) ->
-            printfn "%d" n
-        | _ ->
-            printfn "?"
+        // parse sucess! now try eval
+        let ast = 
+            match ast with
+            | Block exprList -> exprList
+            | _ -> failwith ":("
+        let baseEnv = Env(Map.empty, Base)
+        let (results: TLExpr list), (env: Scope) = (eval ast baseEnv)
+        results |> List.map (fun result ->
+            match result with
+            | Block (exprList) ->
+                printfn "exprList: %A" exprList
+                printfn "environment: %A" env
+            | Lit (Nanpa n) ->
+                printfn "literal: %d" n
+            | _ ->
+                printfn "?"
+        ) |> ignore
         0
     | None ->
         printfn "Invalid program."
