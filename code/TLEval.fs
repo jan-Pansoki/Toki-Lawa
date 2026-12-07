@@ -6,9 +6,9 @@ open System
 // Scope
 type Scope =
 | Base
-| Env of m: Map<string,TLExpr> * parent: Scope
+| Env of map: Map<string,TLExpr> * parent: Scope
 
-let rec evalHelper (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
+let rec evalExpr (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
     match expr with
     | Lit t ->
         match t with
@@ -18,9 +18,9 @@ let rec evalHelper (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
         | _ -> failwith "TODO"
 // binary expressions
     | Wan (l, r) ->
-        let levalHelper, lscope = evalHelper l scope
-        let revalHelper, rscope = evalHelper r lscope
-        match levalHelper, revalHelper with
+        let levalExpr, lscope = evalExpr l scope
+        let revalExpr, rscope = evalExpr r lscope
+        match levalExpr, revalExpr with
         | Lit l, Lit r ->
             match l, r with
             | Nanpa lnum, Nanpa rnum -> Lit (Nanpa (lnum + rnum)), rscope
@@ -31,9 +31,9 @@ let rec evalHelper (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
             printfn "PAKALA: seme?"
             exit 1
     | Weka (l, r) ->
-        let levalHelper, lscope = evalHelper l scope
-        let revalHelper, rscope = evalHelper r lscope
-        match levalHelper, revalHelper with
+        let levalExpr, lscope = evalExpr l scope
+        let revalExpr, rscope = evalExpr r lscope
+        match levalExpr, revalExpr with
         | Lit l, Lit r ->
             match l, r with
             | Nanpa lnum, Nanpa rnum -> 
@@ -45,9 +45,9 @@ let rec evalHelper (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
             printfn "PAKALA: seme?"
             exit 1
     | Mute (l, r) ->
-        let levalHelper, lscope = evalHelper l scope
-        let revalHelper, rscope = evalHelper r lscope
-        match levalHelper, revalHelper with
+        let levalExpr, lscope = evalExpr l scope
+        let revalExpr, rscope = evalExpr r lscope
+        match levalExpr, revalExpr with
         | Lit l, Lit r ->
             match l, r with
             | Nanpa lnum, Nanpa rnum -> Lit (Nanpa (lnum * rnum)), rscope
@@ -58,9 +58,9 @@ let rec evalHelper (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
             printfn "PAKALA: seme?"
             exit 1
     | Kipisi (l, r) ->
-        let levalHelper, lscope = evalHelper l scope
-        let revalHelper, rscope = evalHelper r lscope
-        match levalHelper, revalHelper with
+        let levalExpr, lscope = evalExpr l scope
+        let revalExpr, rscope = evalExpr r lscope
+        match levalExpr, revalExpr with
         | Lit l, Lit r ->
             match l, r with
             | Nanpa lnum, Nanpa rnum -> Lit (Nanpa (lnum / rnum)), rscope
@@ -71,9 +71,9 @@ let rec evalHelper (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
             printfn "PAKALA: seme?"
             exit 1
     | Anpa (l, r) ->
-        let levalHelper, lscope = evalHelper l scope
-        let revalHelper, rscope = evalHelper r lscope
-        match levalHelper, revalHelper with
+        let levalExpr, lscope = evalExpr l scope
+        let revalExpr, rscope = evalExpr r lscope
+        match levalExpr, revalExpr with
         | Lit l, Lit r ->
             match l, r with
             | Nanpa lnum, Nanpa rnum -> failwith "TODO: anpa"
@@ -84,9 +84,9 @@ let rec evalHelper (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
             printfn "PAKALA: seme?"
             exit 1
     | Suli (l, r) ->
-        let levalHelper, lscope = evalHelper l scope
-        let revalHelper, rscope = evalHelper r lscope
-        match levalHelper, revalHelper with
+        let levalExpr, lscope = evalExpr l scope
+        let revalExpr, rscope = evalExpr r lscope
+        match levalExpr, revalExpr with
         | Lit l, Lit r ->
             match l, r with
             | Nanpa lnum, Nanpa rnum -> failwith "TODO: suli"
@@ -97,9 +97,9 @@ let rec evalHelper (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
             printfn "PAKALA: seme?"
             exit 1
     | Sama (l, r) ->
-        let levalHelper, lscope = evalHelper l scope
-        let revalHelper, rscope = evalHelper r lscope
-        match levalHelper, revalHelper with
+        let levalExpr, lscope = evalExpr l scope
+        let revalExpr, rscope = evalExpr r lscope
+        match levalExpr, revalExpr with
         | Lit l, Lit r ->
             match l, r with
             | Nanpa lnum, Nanpa rnum -> failwith "TODO: sama"
@@ -109,13 +109,26 @@ let rec evalHelper (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
         | _ ->
             printfn "PAKALA: seme?"
             exit 1
+    | Var (varType, name) ->
+        let rec varLookup(currScope: Scope) =
+            match currScope with
+            | Env(map = m; parent = p) ->
+                if m |> Map.containsKey name then m[name], scope
+                else varLookup(p)
+            | Base ->
+                failwith $"PAKALA: ijo pi nimi '{name}' li lon ala."
+        varLookup(scope)
+    | _ -> failwith "TODO"
+
+let rec evalStmt (stmt: TLStmt) (scope: Scope) : TLExpr * Scope =
+    match stmt with
     // variable assignment
     | Li (loc, assign) ->
         match loc with
-        // make sure we have a Var, then go ahead with evalHelperuation
+        // make sure we have a Var, then go ahead with evalExpruation
         | Var (varType, name) ->
             // first, extract value
-            let value, newScope = evalHelper assign scope
+            let value, newScope = evalExpr assign scope
             // value should be a literal
             match value with
             | Lit lit ->
@@ -133,13 +146,28 @@ let rec evalHelper (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
                 value, Env (newMap, parent)
             // a non-literal result is not good...
             | _ ->
-                failwith $"PAKALA: ijo wile pi ijo '{name}' li ijo Literal ala"
+                failwith $"PAKALA: ijo wile pi ijo '{name}' li ijo Literal ala."
         // A Li loc should always be a Var...
         | _ -> failwith "PAKALA: ijo 'Li' ni li jo e ijo 'Expr' nasa..."
-    | _ -> failwith "TODO"
+    | CallStmt (name, args) ->
+        failwith "TODO"
+    | Return (maybeValue) ->
+        failwith "TODO"
+    | La (cond, la, anu) ->
+        failwith "TODO"
+    | Sike (block) ->
+        failwith "TODO"
+    | PiniSike ->
+        failwith "TODO"
 
-let rec eval (exprs: TLExpr list) (scope: Scope) : TLExpr list * Scope =
-    exprs |> List.map (fun e -> evalHelper e scope |> fun (e, s) -> e), scope
+let rec eval (stmts: TLStmt list) (scope: Scope) : TLExpr list * Scope =
+    //exprs |> List.map (fun e -> evalExpr e scope |> fun (e, s) -> e), scope
+    match stmts with
+    | [] -> [Lit (Nanpa 0)], scope
+    | stmt::stmts ->
+        let result, newscope = evalStmt stmt scope
+        let results, _ = eval stmts newscope
+        result::results, scope
 
 let rec toString (e: TLExpr) : string =
     match e with

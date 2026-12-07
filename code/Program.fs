@@ -34,15 +34,14 @@ let main argv =
         // parse sucess! now try eval
         let ast = 
             match ast with
-            | Block exprList -> exprList
-            | _ -> failwith ":("
+            | Block stmtList -> stmtList
         let baseEnv = Env(Map.empty, Base)
         let (results: TLExpr list), (env: Scope) = (eval ast baseEnv)
         results |> List.map (fun result ->
             match result with
-            | Block (exprList) ->
-                printfn "exprList: %A" exprList
-                printfn "environment: %A" env
+            //| Block (exprList) ->
+            //    printfn "exprList: %A" exprList
+            //    printfn "environment: %A" env
             | Lit (Nanpa n) ->
                 printfn "literal: %d" n
             | _ ->

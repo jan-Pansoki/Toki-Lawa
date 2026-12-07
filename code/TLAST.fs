@@ -22,10 +22,22 @@ and TLExpr =
 | Suli of BinExpr
 | Sama of BinExpr
 | Var of varType: (string->TLType) * name: string
-| Li of name: TLExpr * e: TLExpr
-| Block of TLExpr list
+| CallExpr of name: TLExpr
 
 type ValType =
 | ArrLoc of string * TLExpr
 | VarLoc of string
 | LitVal of string
+
+type BlockType =
+| Block of TLStmt list
+and TLStmt =
+| Li of name: TLExpr * e: TLExpr
+| CallStmt of name: TLExpr * args: (TLExpr list)
+| Return of value: option<TLExpr>
+| La of cond: TLExpr * la: TLStmt * anu: option<TLStmt>
+| Sike of BlockType
+| PiniSike
+
+type IndentType =
+| Indent of level: int * blockExpected: bool

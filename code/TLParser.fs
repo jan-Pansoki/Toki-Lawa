@@ -23,8 +23,7 @@ open System.Collections.Generic
  *             |  block
  *
  *  expr      ::= location
- *             |  call
- *             |  pini pi ni: call
+ *             |  pini pi call
  *             |  expr binop expr
  *             |  expr unop
  *             |  literal
@@ -88,6 +87,9 @@ open System.Collections.Generic
 
 // Context for types
 let tlContext = Dictionary<string,string->TLType>()
+
+// Stack for keeping track of indent for blocks
+let indentStack = Stack<IndentType>()
 
 // Padding, excluding newlines
 let pad (p) = pbetween pwsNoNL0 p pwsNoNL0
@@ -191,7 +193,7 @@ let pBinopComOp: Parser<TLExpr * TLExpr->TLExpr> =
         ))
 
 // assignment
-let pLi: Parser<TLExpr> = pad(
+let pLi: Parser<TLStmt> = pad(
     pseq
         pLocOrLit
         (pright (pad (pstr "li")) pExpr)
@@ -249,18 +251,61 @@ let pBinop: Parser<TLExpr> = pad pBinopAdd <!> "binop"
 pExprImpl := pBinop
             <!> "expr"
 
-//let pExprs: Parser<TLExpr list> = pmany1 pExpr 
+//let pExprs: Parser<TLExpr list> = pmany1 pExpr
 
 let pBlock, pBlockImpl = recparser()
 
-let pStmt: Parser<TLExpr> =
-    pLi
+let pIndent: Parser<int> =
+    pmany0 (pchar ' ') |>> fun (spaces: char list) -> spaces.Length
+
+let pStmt: Parser<TLStmt> =
+    pseq
+        pIndent
+        pLi
+        (fun (currIndent, stmt) ->
+    // start with an initial indent token to push (matching based on stmt)
+    let indentTok =
+        match stmt with
+        // only a couple statements expect indents
+        | Sike (_) | La (_) -> Indent (currIndent, true)
+        | _ -> Indent (currIndent, false)
+    // check current indent against head of list
+    let prevIndent, blockExpected =
+        match indentStack.Peek() with
+        | Indent (level, blockExpected) -> level, blockExpected
+    // currIndent > prevIndent?
+    if currIndent > prevIndent then
+        // if a block wasn't expected then we have an error
+        if not blockExpected then
+            failwith "PAKALA: poka open ni li suli ike!"
+        else
+            failwith "TODO" 
+    // currIndent < prevIndent?
+    else if currIndent < prevIndent then
+        // keep popping until found
+        let rec findIndent(indentToCheck: IndentType): unit =
+            match indentToCheck with
+            // if we're at zero then we didn't find it (and that's bad)
+            | Indent(0, _) -> failwith "PAKALA: poka open ni li sona ala!"
+            | Indent(prevLevel, _) ->
+            // if we find it we are good (and can stop)
+                if prevLevel = currIndent then
+                    ()
+            // otherwise continue popping off the stack
+                else 
+                    findIndent (indentStack.Pop())
+        findIndent (indentStack.Peek())
+    // currIndent = prevIndent then we fine
+    indentStack.Push indentTok
+    stmt
+        )
     <!> "stmt"
 
 pBlockImpl :=
     pmany0
         (pleft pStmt pnl)
-    |>> Block <!> "block"
+    |>> Block
+    <!> "block"
 
 let grammar = pleft (pleft pBlock pws0) peof <!> "grammar"
 
@@ -277,6 +322,9 @@ let parse (input: string) (doDebug: bool) =
         | "powe" -> false
         | _ -> failwith "PAKALA: ijo ken li wile taso e nimi 'lon' anu 'powe'!")))
     //printfn "%A" tlContext.Keys
+
+    // push 0 onto indentStack
+    indentStack.Push (Indent (0, false))
 
     let i = (if doDebug then debug else prepare) input
     match grammar i with
