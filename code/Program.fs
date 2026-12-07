@@ -36,7 +36,7 @@ let main argv =
             match ast with
             | Block stmtList -> stmtList
         let baseEnv = Env(Map.empty, Base)
-        let (results: TLExpr list), (env: Scope) = (eval ast baseEnv)
+        let (results: TLExpr list), (env: Scope) = (evalBlock ast baseEnv)
         results |> List.map (fun result ->
             match result with
             //| Block (exprList) ->

@@ -95,6 +95,10 @@ let indentStack = Stack<IndentType>()
 let pad (p) = pbetween pwsNoNL0 p pwsNoNL0
 //let pad (p) = pbetween pws0 p pws0
 
+// calls
+
+// *** EXPRESSIONS ***
+
 // recursive parsers, as needed
 let pExpr, pExprImpl = recparser()
 
@@ -111,6 +115,8 @@ let pType: Parser<string->TLType> = pad (
             exit 1
                                           ) <!> "pType"
 
+// *** literals and locations ***
+
 let pNum: Parser<string> =
     pmany1 pdigit |>> stringify <!> "num"
 let pNanpaLit: Parser<string> =
@@ -126,13 +132,25 @@ let pLinjaSitelenLit: Parser<string> =
             (fun (c,cs) -> string(c) + cs))
         (pchar '"')
     <!> "linja sitelen"
+let pKen: Parser<string> =
+    pstr "ken" <|> pstr "powe"
 
-// literals and locations
 let pID: Parser<string> =
     pseq
         pupper
         (pmany0 (pletter <|> pdigit))
         (fun (c, cs) -> c::cs |> stringify)
+
+let pCall: Parser<CallType> =
+    pseq
+        (pright
+            (pad(pstr "pali"))
+            pID)
+        (pmany0
+            (pright
+                (pad(pchar 'e'))
+                pExpr))
+        (fun (ID, args) -> Call (ID, args))
 
 let pmaybeArr: Parser<option<TLExpr>> =
     pright
@@ -192,19 +210,6 @@ let pBinopComOp: Parser<TLExpr * TLExpr->TLExpr> =
             <|> pfresult (pstr "sama") Sama
         ))
 
-// assignment
-let pLi: Parser<TLStmt> = pad(
-    pseq
-        pLocOrLit
-        (pright (pad (pstr "li")) pExpr)
-        (fun (locOrLit, expr) ->
-    match locOrLit with
-    | Lit _ -> failwith "PAKALA: pali Assign li ken sitelen ala tawa ijo awen!"
-    | Var (_,_) -> Li (locOrLit, expr)
-    | _ -> failwith "PAKALA: nasa li lon!"
-        )
-)
-
 (*
  * Takes a list of TLExprs and associated builders,
  * then plugs them in to create a single left-associative TLExpr for binary ops
@@ -253,7 +258,55 @@ pExprImpl := pBinop
 
 //let pExprs: Parser<TLExpr list> = pmany1 pExpr
 
+// *** STATEMENTS ***
 let pBlock, pBlockImpl = recparser()
+
+// assignment
+let pLi: Parser<TLStmt> = pad(
+    pseq
+        pLocOrLit
+        (pright (pad (pstr "li")) pExpr)
+        (fun (locOrLit, expr) ->
+    match locOrLit with
+    | Lit _ -> failwith "PAKALA: pali Assign li ken sitelen ala tawa ijo awen!"
+    | Var (_,_) -> Li (locOrLit, expr)
+    | _ -> failwith "PAKALA: nasa li lon!"
+        )
+)
+
+// o statements
+let poPiniTail: Parser<TLStmt> =
+    pright
+        (pstr "kepeken") pExpr
+        |>> fun (expr) -> Pini(Some(expr))
+    <|> pfresult (pstr "e sike") PiniSike
+    <|> pfresult pws0 (Pini None)
+
+let poTail: Parser<TLStmt> = pad(
+    pCall |>> CallStmt
+    <|> pright (pad (pstr "pini")) poPiniTail
+    <|> ((pright (pad (pstr "sike e ni:")) pBlock) |>> Sike)
+)
+
+let poStmt: Parser<TLStmt> = pad(
+    pright
+        (pad (pchar 'o'))
+        poTail
+)
+
+// conditional
+let pLa: Parser<TLStmt> =
+    pseq
+        (pseq
+            (pleft
+                pExpr
+                (pad(pstr "la,")))
+            pBlock
+            (fun (cond: TLExpr, block: BlockType) ->
+                fun (anu: option<BlockType>) -> La (cond, block, anu)))
+        (((pright (pad(pstr "anu")) pBlock) |>> Some) <|> presult option<BlockType>.None)
+        (fun (builder, anu) -> builder anu)
+
 
 let pIndent: Parser<int> =
     pmany0 (pchar ' ') |>> fun (spaces: char list) -> spaces.Length
@@ -261,9 +314,9 @@ let pIndent: Parser<int> =
 let pStmt: Parser<TLStmt> =
     pseq
         pIndent
-        pLi
+        (pLi <|> poStmt)
         (fun (currIndent, stmt) ->
-    // start with an initial indent token to push (matching based on stmt)
+    // start by defining an indent token to push (matching based on stmt)
     let indentTok =
         match stmt with
         // only a couple statements expect indents

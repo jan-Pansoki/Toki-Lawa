@@ -11,11 +11,7 @@ type Scope =
 let rec evalExpr (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
     match expr with
     | Lit t ->
-        match t with
-        | Nanpa n -> Lit t, scope
-        | Sitelen s -> failwith "TODO: sitelen operations not yet implemented"
-        | Linja l -> failwith "TODO: linja operations not yet implemented"
-        | _ -> failwith "TODO"
+        Lit t, scope
 // binary expressions
     | Wan (l, r) ->
         let levalExpr, lscope = evalExpr l scope
@@ -149,24 +145,39 @@ let rec evalStmt (stmt: TLStmt) (scope: Scope) : TLExpr * Scope =
                 failwith $"PAKALA: ijo wile pi ijo '{name}' li ijo Literal ala."
         // A Li loc should always be a Var...
         | _ -> failwith "PAKALA: ijo 'Li' ni li jo e ijo 'Expr' nasa..."
-    | CallStmt (name, args) ->
+    | CallStmt (call) ->
         failwith "TODO"
-    | Return (maybeValue) ->
+    | Pini (maybeValue) ->
         failwith "TODO"
-    | La (cond, la, anu) ->
-        failwith "TODO"
+    | La (cond: TLExpr, la: BlockType, anu: option<BlockType>) ->
+        let condVal, _ = evalExpr cond scope
+        match condVal with
+        | Lit(Ken value) ->
+            if value then
+                match la with
+                | Block (stmts) ->
+                    let evaled, scope = evalBlock stmts scope
+                    evaled |> List.last, scope
+            else
+                match anu with
+                | Some(Block stmts) ->
+                    let evaled, scope = evalBlock stmts scope
+                    evaled |> List.last, scope
+                | None -> Lit(Nanpa 0), scope
+        | _ ->
+            failwith "PAKALA: nimi 'La' li wile taso e ijo Ken li jo ala e ona!"
     | Sike (block) ->
         failwith "TODO"
     | PiniSike ->
         failwith "TODO"
 
-let rec eval (stmts: TLStmt list) (scope: Scope) : TLExpr list * Scope =
+and evalBlock (stmts: TLStmt list) (scope: Scope) : TLExpr list * Scope =
     //exprs |> List.map (fun e -> evalExpr e scope |> fun (e, s) -> e), scope
     match stmts with
     | [] -> [Lit (Nanpa 0)], scope
     | stmt::stmts ->
         let result, newscope = evalStmt stmt scope
-        let results, _ = eval stmts newscope
+        let results, _ = evalBlock stmts newscope
         result::results, scope
 
 let rec toString (e: TLExpr) : string =

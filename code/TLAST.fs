@@ -29,13 +29,16 @@ type ValType =
 | VarLoc of string
 | LitVal of string
 
+type CallType =
+| Call of name: string * args: (TLExpr list)
+
 type BlockType =
 | Block of TLStmt list
 and TLStmt =
 | Li of name: TLExpr * e: TLExpr
-| CallStmt of name: TLExpr * args: (TLExpr list)
-| Return of value: option<TLExpr>
-| La of cond: TLExpr * la: TLStmt * anu: option<TLStmt>
+| CallStmt of CallType
+| Pini of value: option<TLExpr>
+| La of cond: TLExpr * la: BlockType * anu: option<BlockType>
 | Sike of BlockType
 | PiniSike
 
