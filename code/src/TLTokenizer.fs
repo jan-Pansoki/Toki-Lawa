@@ -152,29 +152,23 @@ let tLine: Parser<Token list> =
 
 let tInput = pleft (pmany0 tLine) peof <!> "Whole file"
 
+// need this mutable to survive nuking after dedent is processed
+let mutable lifeAfterDedent : Token list = []
+
 // take a list of tokens and return block tokens where there are blocks
-let rec blockify (toks: Token list): Token list * Token list =
+let rec blockify (toks: Token list) : Token list =
     match toks with
+    | DedentTok :: toks ->
+        // if there is a dedent, save the tail and terminate
+        lifeAfterDedent <- toks
+        []
     | IndentTok :: toks ->
-        printfn "consuming IndentTok"
-        // on indent, blockify toks until a dedent stops it
-        match blockify toks with
-        | blockToks, tail -> // blockToks is tokens going into block, tail is all after
-            printfn "found blockToks: %A\ntoks: %A" blockToks tail
-            match blockify tail with
-            | tailToks, tailTail ->
-                printfn "tailToks: %A\ntailTail: %A" tailToks tailTail
-                BlockTok(blockToks) :: tailTail, []
-    | DedentTok :: tail ->
-        // stop the list, pass up remaining tokens
-        printfn "consuming dedent, tail: %A" tail
-        [], tail
-    | [] ->
-        [], []
-    | tok :: tail ->
-        printfn "consuming %A, tail: %A" tok tail
-        match blockify tail with
-        | tailToks, _ -> tok :: tailToks, tail
+        // if there is an indent, go until there is a dedent and process saved
+        BlockTok (blockify toks) :: blockify lifeAfterDedent
+    // otherwise just continue through the list
+    | tok :: toks -> tok :: blockify toks
+    // until the list ends, that is
+    | [] -> []
 
 let tokenize (input: string) (doDebug: bool) =
     // push 0 onto indent stack, just to start
@@ -185,10 +179,10 @@ let tokenize (input: string) (doDebug: bool) =
     | Success(tokens,_) -> 
         // add dedents
         let tokens = tokens @ [finalDedents]
-        if doDebug then printfn "**** pre-blockify:\n%A" tokens
+        if doDebug then printfn "\n\n**** pre-blockify ****\n\n%A" tokens
         // blockify
-        let tokens, _ = blockify (List.concat tokens)
-        if doDebug then printfn "**** blockify:\n%A" tokens
+        let tokens = blockify (List.concat tokens)
+        if doDebug then printfn "\n\n**** blockify ****\n\n%A" tokens
         Some tokens
     | Failure(_,_) -> failwith "PAKALA: nimi ike!"
 
