@@ -153,18 +153,28 @@ let tLine: Parser<Token list> =
 let tInput = pleft (pmany0 tLine) peof <!> "Whole file"
 
 // take a list of tokens and return block tokens where there are blocks
-let rec blockify (toks: Token list): Token list =
+let rec blockify (toks: Token list): Token list * Token list =
     match toks with
-    // An indent marks the beginning of a block
     | IndentTok :: toks ->
-        BlockTok (blockify(toks))
-    // A dedent marks the end of a block
-    | DedentTok :: toks ->
-        failwith "TODO"
-        // TODO
-    // Anything that isn't an indent goes through
-    | _
-
+        printfn "consuming IndentTok"
+        // on indent, blockify toks until a dedent stops it
+        match blockify toks with
+        | blockToks, tail -> // blockToks is tokens going into block, tail is all after
+            printfn "found blockToks: %A\ntoks: %A" blockToks tail
+            match blockify tail with
+            | tailToks, tailTail ->
+                printfn "tailToks: %A\ntailTail: %A" tailToks tailTail
+                BlockTok(blockToks) :: tailTail, []
+    | DedentTok :: tail ->
+        // stop the list, pass up remaining tokens
+        printfn "consuming dedent, tail: %A" tail
+        [], tail
+    | [] ->
+        [], []
+    | tok :: tail ->
+        printfn "consuming %A, tail: %A" tok tail
+        match blockify tail with
+        | tailToks, _ -> tok :: tailToks, tail
 
 let tokenize (input: string) (doDebug: bool) =
     // push 0 onto indent stack, just to start
@@ -175,7 +185,10 @@ let tokenize (input: string) (doDebug: bool) =
     | Success(tokens,_) -> 
         // add dedents
         let tokens = tokens @ [finalDedents]
-        if doDebug then printfn "%A" tokens
+        if doDebug then printfn "**** pre-blockify:\n%A" tokens
+        // blockify
+        let tokens, _ = blockify (List.concat tokens)
+        if doDebug then printfn "**** blockify:\n%A" tokens
         Some tokens
     | Failure(_,_) -> failwith "PAKALA: nimi ike!"
 

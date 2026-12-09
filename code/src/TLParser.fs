@@ -358,6 +358,7 @@ let pStmt(toks: Token list): StmtToks =
     <!> "stmt"
     *)
 
+(*
 pBlockImpl :=
     pmany0
         (pleft pStmt pnl)
@@ -365,6 +366,7 @@ pBlockImpl :=
     <!> "block"
 
 let grammar = pleft (pleft pBlock pws0) peof <!> "grammar"
+*)
 
 let parse (input: string) (doDebug: bool) =
     // tokenize
@@ -383,10 +385,11 @@ let parse (input: string) (doDebug: bool) =
     //printfn "%A" tlContext.Keys
 
     failwith "TODO"
+    (*
     let i = (if doDebug then debug else prepare) input
     match grammar i with
     | Success(ast,_) -> 
         if doDebug then printfn "%A" ast
         Some ast
     | Failure(_,_) -> None
-
+*)
