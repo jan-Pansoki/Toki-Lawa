@@ -10,7 +10,7 @@ let indentStack = System.Collections.Generic.Stack<int>()
 let mutable finalDedents : Token list = []
 
 // Padding, excluding newlines
-let pad (p) = pbetween pwsNoNL0 p ((pmany1 (pchar ',')) <|> pwsNoNL0)
+let pad (p) = pbetween pwsNoNL0 p ((pmany1 ((pchar ',') <|> (pchar ':'))) <|> pwsNoNL0)
 
 // calls
 
@@ -70,7 +70,7 @@ let tNi: Parser<Token> =
 let tPali: Parser<Token> =
     tKeyword ("pali", PaliTok)
 let tO: Parser<Token> =
-    tKeyword ("O", OTok)
+    tKeyword ("o", OTok)
 let tPini: Parser<Token> =
     tKeyword ("pini", PiniTok)
 let tLa: Parser<Token> =
@@ -82,7 +82,7 @@ let tE: Parser<Token> =
 let tPi: Parser<Token> =
     tKeyword ("pi", PiTok)
 let tKepeken: Parser<Token> =
-    tKeyword ("kepeken", PiTok)
+    tKeyword ("kepeken", KepekenTok)
 // operators
 let tWan: Parser<Token> =
     tKeyword ("wan", WanTok)
@@ -93,11 +93,11 @@ let tMute: Parser<Token> =
 let tKipisi: Parser<Token> =
     tKeyword ("kipisi", KipisiTok)
 let tAnpa: Parser<Token> =
-    tKeyword ("anpa", AnpaTok)
+    tKeyword ("li anpa", AnpaTok)
 let tSuli: Parser<Token> =
-    tKeyword ("suli", SuliTok)
+    tKeyword ("li suli", SuliTok)
 let tSama: Parser<Token> =
-    tKeyword ("sama", SamaTok)
+    tKeyword ("li sama", SamaTok)
 let tAla: Parser<Token> =
     tKeyword ("ala", AlaTok)
 // whitespace
@@ -131,10 +131,10 @@ let tLine: Parser<Token list> =
     pleft
         (pseq
             tIndent
-            (pmany1 (tNanpa <|> tKen <|> tSitelen <|> tLinja <|> tLon <|> tPowe
-            <|> tLi <|> tNi <|> tPali <|> tO <|> tPini <|> tLa <|> tSike <|> tE
-            <|> tPi <|> tKepeken <|> tWan <|> tWeka <|> tMute <|> tKipisi
-            <|> tAnpa <|> tSuli <|> tSama <|> tAla <|> tLit <|> tID)
+            (pmany1 ( tWan <|> tWeka <|> tMute <|> tKipisi <|> tAnpa <|> tSuli
+            <|> tSama <|> tAla <|> tNanpa <|> tKen <|> tSitelen <|> tLinja
+            <|> tLon <|> tPowe <|> tLi <|> tNi <|> tPali <|> tO <|> tPini
+            <|> tLa <|> tSike <|> tE <|> tPi <|> tKepeken <|> tLit <|> tID)
             )
             (fun (indent, toks) ->
                 match indent with
@@ -152,23 +152,26 @@ let tLine: Parser<Token list> =
 
 let tInput = pleft (pmany0 tLine) peof <!> "Whole file"
 
-// need this mutable to survive nuking after dedent is processed
-let mutable lifeAfterDedent : Token list = []
-
 // take a list of tokens and return block tokens where there are blocks
-let rec blockify (toks: Token list) : Token list =
-    match toks with
-    | DedentTok :: toks ->
-        // if there is a dedent, save the tail and terminate
-        lifeAfterDedent <- toks
-        []
-    | IndentTok :: toks ->
-        // if there is an indent, go until there is a dedent and process saved
-        BlockTok (blockify toks) :: blockify lifeAfterDedent
-    // otherwise just continue through the list
-    | tok :: toks -> tok :: blockify toks
-    // until the list ends, that is
-    | [] -> []
+let blockify (toks: Token list) : Token list =
+    // need this mutable to survive nuking after dedent is processed
+    let mutable lifeAfterDedent : Token list = []
+    
+    let rec bfy (toks: Token list) : Token list =
+        match toks with
+        | DedentTok :: toks ->
+            // if there is a dedent, save the tail and terminate
+            lifeAfterDedent <- toks
+            []
+        | IndentTok :: toks ->
+            // if there is an indent, go until there is a dedent and process saved
+            BlockTok (bfy toks) :: bfy lifeAfterDedent
+        // otherwise just continue through the list
+        | tok :: toks -> tok :: bfy toks
+        // until the list ends, that is
+        | [] -> []
+    
+    bfy toks
 
 let tokenize (input: string) (doDebug: bool) =
     // push 0 onto indent stack, just to start

@@ -28,7 +28,9 @@ let main argv =
 
     // Try parse
     let ast = parse input do_debug
+    0
 
+    (*
     match ast with
     | Some(ast) ->
         // parse sucess! now try eval
@@ -51,4 +53,4 @@ let main argv =
     | None ->
         printfn "Invalid program."
         1
-
+*)
