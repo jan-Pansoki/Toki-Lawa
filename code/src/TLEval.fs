@@ -8,6 +8,19 @@ type Scope =
 | Base
 | Env of map: Map<string,TLExpr> * parent: Scope
 
+// a map of extant palis and blocks
+let mutable paliBlocks: Map<string,TLStmt> = Map.empty
+
+// lookup a var's current value in the scope
+let rec lookup (currScope: Scope) name : TLExpr =
+    match currScope with
+    | Env(map = m; parent = p) ->
+        match m.TryFind name with
+        | Some expr -> expr
+        | None -> lookup p name
+    | Base ->
+        failwith $"PAKALA: ijo pi nimi '{name}' li lon ala."
+
 let rec evalExpr (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
     match expr with
     | Lit t ->
@@ -72,7 +85,8 @@ let rec evalExpr (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
         match levalExpr, revalExpr with
         | Lit l, Lit r ->
             match l, r with
-            | Nanpa lnum, Nanpa rnum -> failwith "TODO: anpa"
+            | Nanpa lnum, Nanpa rnum ->
+                Lit (Ken (lnum < rnum)), rscope
             | _ ->
                 printfn "PAKALA: ijo pi anpa ni li nanpa ala!"
                 exit 1
@@ -85,7 +99,8 @@ let rec evalExpr (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
         match levalExpr, revalExpr with
         | Lit l, Lit r ->
             match l, r with
-            | Nanpa lnum, Nanpa rnum -> failwith "TODO: suli"
+            | Nanpa lnum, Nanpa rnum ->
+                Lit (Ken (lnum > rnum)), rscope
             | _ ->
                 printfn "PAKALA: ijo pi suli ni li nanpa ala!"
                 exit 1
@@ -98,7 +113,8 @@ let rec evalExpr (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
         match levalExpr, revalExpr with
         | Lit l, Lit r ->
             match l, r with
-            | Nanpa lnum, Nanpa rnum -> failwith "TODO: sama"
+            | Nanpa lnum, Nanpa rnum ->
+                Lit (Ken (lnum = rnum)), rscope
             | _ ->
                 printfn "PAKALA: ijo pi sama ni li nanpa ala!"
                 exit 1
@@ -106,17 +122,38 @@ let rec evalExpr (expr: TLExpr) (scope: Scope) : TLExpr * Scope =
             printfn "PAKALA: seme?"
             exit 1
     | Var (varType, name) ->
-        let rec varLookup(currScope: Scope) =
-            match currScope with
-            | Env(map = m; parent = p) ->
-                if m |> Map.containsKey name then m[name], scope
-                else varLookup(p)
-            | Base ->
-                failwith $"PAKALA: ijo pi nimi '{name}' li lon ala."
-        varLookup(scope)
-    | _ -> failwith "TODO"
+        lookup scope name, scope
+    | CallExpr (Call (name, args)) ->
+        // eval each arg
+        let folder (evals: TLExpr list, scope: Scope) (curr: TLExpr) : TLExpr list * Scope =
+            match evalExpr curr scope with
+            | eval, scope -> ((evals @ [eval]), scope)
 
-let rec evalStmt (stmt: TLStmt) (scope: Scope) : TLExpr * Scope =
+        let evals, scope = (([], scope), args) ||> List.fold folder
+        // now lookup the function being called and extract the arguments
+        let args: string list =
+            match lookup scope name with
+            | CallExpr(Call(_, args)) ->
+                args |> List.map (fun a ->
+                    match a with
+                    | Var (_, name) -> name
+                    | _ -> failwith "args must be vars")
+            | _ -> failwith "this should not occur"
+        // also lookup the corresponding PaliDecl
+
+        // now make pairs of keys and values and create a map
+        let pairs = List.zip args evals
+        let mutable map = Map.empty
+        for pair in pairs do map <- map.Add(pair)
+        // now create a new scope with the map
+        let callScope = Env(map, scope)
+        let paliStmt =
+            match paliBlocks.TryFind name with
+            | Some stmt -> stmt
+            | None -> failwith "PAKALA: pali '{name}' li lon ala!"
+        evalStmt paliStmt callScope
+
+and evalStmt (stmt: TLStmt) (scope: Scope) : TLExpr * Scope =
     match stmt with
     // variable assignment
     | Li (loc, assign) ->
@@ -170,6 +207,20 @@ let rec evalStmt (stmt: TLStmt) (scope: Scope) : TLExpr * Scope =
         failwith "TODO"
     | PiniSike ->
         failwith "TODO"
+    | BlockStmt (Block (stmts)) ->
+        let evals, scope = evalBlock stmts scope
+        List.last evals, scope
+    | BuiltinCall (tok, args) ->
+        failwith "TODO"
+    | PaliDecl (t, n, a, b) ->
+        // add to both the maps
+        paliBlocks <- paliBlocks.Add (n, BlockStmt(b))
+        let surrogateCall = CallExpr(Call(n, a))
+        let scope =
+            match scope with
+            | Env(map, p) -> Env(map.Add(n, surrogateCall), p)
+            | Base -> failwith "ae" // this will never happen
+        Lit (Nanpa (0)), scope
 
 and evalBlock (stmts: TLStmt list) (scope: Scope) : TLExpr list * Scope =
     //exprs |> List.map (fun e -> evalExpr e scope |> fun (e, s) -> e), scope
@@ -179,6 +230,12 @@ and evalBlock (stmts: TLStmt list) (scope: Scope) : TLExpr list * Scope =
         let result, newscope = evalStmt stmt scope
         let results, _ = evalBlock stmts newscope
         result::results, scope
+
+let rec evalProgram (stmts: TLStmt list) (scope: Scope) : TLExpr list * Scope =
+    match evalStmt stmts.Head scope with
+    | expr, scope -> 
+        match evalProgram stmts.Tail scope with
+        | exprs, scope -> expr :: exprs, scope
 
 let rec toString (e: TLExpr) : string =
     match e with

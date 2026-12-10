@@ -33,9 +33,9 @@ let main argv =
     | Some(ast) ->
         // parse sucess! now try eval
         match ast with
-        | PaliDecl(ptype, pname, pargs, Block(stmts)) ->
+        | stmts ->
             let baseEnv = Env(Map.empty, Base)
-            let (results: TLExpr list), (env: Scope) = (evalBlock stmts baseEnv)
+            let (results: TLExpr list), (env: Scope) = (evalProgram stmts baseEnv)
             results |> List.map (fun result ->
                 match result with
                 //| Block (exprList) ->

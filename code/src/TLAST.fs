@@ -80,7 +80,7 @@ and TLStmt =
 | PiniSike
 | BlockStmt of BlockType
 | BuiltinCall of Token * args: (TLExpr list)
-
-type PaliType =
 | PaliDecl of paliType: option<string->TLType> * name: string * args: (TLExpr list) * block: BlockType 
+
+type Program = TLStmt list
 

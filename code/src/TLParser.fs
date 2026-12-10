@@ -426,10 +426,14 @@ and pStmt(toks: Token list): StmtToks =
                 // maybe it is a block
                 match pBlock toks with
                 | Some block, toks -> Some (BlockStmt(block)), toks
-                | None, toks ->
-                    // if it's not that then something's wrong
-                    printfn "failing, %A" toks
-                    failwith "PAKALA: kulupu nimi Stmt ni li seme?"
+                | None, _ ->
+                    // last in order is a paliDecl
+                    match pPaliDecl toks with
+                    | Some decl, toks -> Some decl, toks
+                    | None, _ ->
+                        // if it's not that then something's wrong
+                        printfn "failing, %A" toks
+                        failwith "PAKALA: kulupu nimi Stmt ni li seme?"
 
     (*pseq
         pIndent
@@ -451,7 +455,7 @@ and pBlock(toks: Token list): option<BlockType> * Token list=
         Some(Block(pManyStmt(blockToks))), toks
     | _ -> None, toks
 
-let pPaliDecl(toks: Token list): option<PaliType> * Token list =
+and pPaliDecl(toks: Token list): StmtToks =
 
     // returns a list of args
     let rec argHelper(toks: Token list): TLExpr list * Token list =
@@ -502,6 +506,17 @@ let pPaliDecl(toks: Token list): option<PaliType> * Token list =
                 failwith "PAKALA: open pali li wile e nimi ID!"
     | _ -> None, toks
 
+let rec grammar (toks: Token list): Program =
+    match pStmt toks with
+    | Some stmt, toks ->
+        match grammar toks with
+        | stmts -> stmt :: stmts
+    | None, toks ->
+        if toks.Length <> 0 then
+            failwith "PAKALA: ilo toki li ken ala moku e nimi ale."
+        else
+            []
+
 let parse (input: string) (doDebug: bool) =
     // tokenize
     let tokens = tokenize input doDebug
@@ -518,12 +533,10 @@ let parse (input: string) (doDebug: bool) =
         | _ -> failwith "PAKALA: ijo ken li wile taso e nimi 'lon' anu 'powe'!")))
     //printfn "%A" tlContext.Keys
     // parsing tokens
-    match pPaliDecl (tokens |> Option.get) with
-    | Some(pali), _ ->
+
+    match grammar (tokens |> Option.get) with
+    | stmts ->
         if doDebug then
-            printfn "pali %A" pali
-        Some(pali)
-    | None, _ ->
-        printfn "fail :("
-        None
+            printfn "pali %A" stmts
+        Some(stmts)
 
