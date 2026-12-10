@@ -1,8 +1,46 @@
 module AST
 
-type KenType =
-    | lon  = 0
-    | powe = 1
+type Token =
+// type tokens
+| NanpaTok
+| KenTok
+| LinjaSitelenTok
+| SitelenTok
+| LinjaTok
+// literal tokens
+| LonTok
+| PoweTok
+| LitTok of string
+| IDTok of string
+// keyword tokens
+| LiTok
+| NiTok
+| PaliTok
+| OTok
+| PiniTok
+| LaTok
+| AnuTok
+| SikeTok
+| ETok
+| PiTok
+| KepekenTok
+// operators
+| WanTok
+| WekaTok
+| MuteTok
+| KipisiTok
+| AnpaTok
+| SuliTok
+| SamaTok
+| AlaTok
+// built-in functions
+| PakalaTok
+| TokiTok
+// indent and dedent tokens
+| IndentTok
+| DedentTok
+| DedentToks of Token list
+| BlockTok of Token list
 
 type TLType =
 | Nanpa of int
@@ -22,15 +60,14 @@ and TLExpr =
 | Suli of BinExpr
 | Sama of BinExpr
 | Var of varType: (string->TLType) * name: string
-| CallExpr of name: TLExpr
+| CallExpr of CallType
+and CallType =
+| Call of name: string * args: (TLExpr list)
 
 type ValType =
 | ArrLoc of string * TLExpr
 | VarLoc of string
 | LitVal of string
-
-type CallType =
-| Call of name: string * args: (TLExpr list)
 
 type BlockType =
 | Block of TLStmt list
@@ -38,44 +75,12 @@ and TLStmt =
 | Li of name: TLExpr * e: TLExpr
 | CallStmt of CallType
 | Pini of value: option<TLExpr>
-| La of cond: TLExpr * la: BlockType * anu: option<BlockType>
+| La of cond: TLExpr * la: TLStmt * anu: option<TLStmt>
 | Sike of BlockType
 | PiniSike
 | BlockStmt of BlockType
+| BuiltinCall of Token * args: (TLExpr list)
 
-type Token =
-// type tokens
-| NanpaTok
-| KenTok
-| SitelenTok
-| LinjaTok
-// literal tokens
-| LonTok
-| PoweTok
-| LitTok of string
-| IDTok of string
-// keyword tokens
-| LiTok
-| NiTok
-| PaliTok
-| OTok
-| PiniTok
-| LaTok
-| SikeTok
-| ETok
-| PiTok
-| KepekenTok
-// operators
-| WanTok
-| WekaTok
-| MuteTok
-| KipisiTok
-| AnpaTok
-| SuliTok
-| SamaTok
-| AlaTok
-// indent and dedent tokens
-| IndentTok
-| DedentTok
-| DedentToks of Token list
-| BlockTok of Token list
+type PaliType =
+| PaliDecl of paliType: option<string->TLType> * name: string * args: (TLExpr list) * block: BlockType 
+

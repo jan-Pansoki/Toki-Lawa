@@ -25,10 +25,12 @@ let tNanpa: Parser<Token> =
     tKeyword ("nanpa", NanpaTok)
 let tKen: Parser<Token> =
     tKeyword ("ken", KenTok)
+let tLinjaSitelen =
+    tKeyword ("linja sitelen", LinjaSitelenTok)
 let tSitelen: Parser<Token> =
     tKeyword ("sitelen", SitelenTok)
 let tLinja: Parser<Token> =
-    tKeyword ("nanpa", LinjaTok)
+    tKeyword ("linja", LinjaTok)
 // literal tokens
 let tLon: Parser<Token> =
     tKeyword ("lon", LonTok)
@@ -53,7 +55,8 @@ let tLit: Parser<Token> =
     // str
     <|> pbetween
         (pchar '"')
-        ((pmany0 (pletter <|> pdigit) |>> stringify) |>> LitTok)
+        ((pmany0 (pletter <|> pdigit <|> pchar ' ' <|> pchar '.' <|> pchar '?' <|> pchar '!')
+            |>> stringify) |>> LitTok)
         (pchar '"')
         <!> "str"
 let tID: Parser<Token> =
@@ -75,10 +78,12 @@ let tPini: Parser<Token> =
     tKeyword ("pini", PiniTok)
 let tLa: Parser<Token> =
     tKeyword ("la", LaTok)
+let tAnu: Parser<Token> =
+    tKeyword ("anu", AnuTok)
 let tSike: Parser<Token> =
     tKeyword ("sike", SikeTok)
 let tE: Parser<Token> =
-    tKeyword ("E", ETok)
+    tKeyword ("e", ETok)
 let tPi: Parser<Token> =
     tKeyword ("pi", PiTok)
 let tKepeken: Parser<Token> =
@@ -100,6 +105,11 @@ let tSama: Parser<Token> =
     tKeyword ("li sama", SamaTok)
 let tAla: Parser<Token> =
     tKeyword ("ala", AlaTok)
+// built-in functions
+let tToki: Parser<Token> =
+    tKeyword ("toki", TokiTok)
+let tPakala: Parser<Token> =
+    tKeyword ("pakala", PakalaTok)
 // whitespace
 let tIndent: Parser<option<Token>> =
     pmany0 (pchar ' ') <!> "indent" |>> fun (spaces: char list) ->
@@ -127,15 +137,23 @@ let tIndent: Parser<option<Token>> =
             finalDedents <- toks
             Some (DedentToks(toks))
 
+let tOp = tWan <|> tWeka <|> tMute <|> tKipisi <|> tAnpa <|> tSuli <|> tSama <|> tAla
+
+let tType = tNanpa <|> tKen <|> tLinjaSitelen <|> tSitelen <|> tLinja
+
+let tKey = tLon <|> tPowe <|> tLi <|> tNi <|> tPali <|> tO <|> tPini <|> tLa <|> tAnu <|> tSike <|> tE <|> tPi <|> tKepeken
+
+let tBuiltin = tPakala <|> tToki
+
+let tOther = tLit <|> tID
+
 let tLine: Parser<Token list> =
     pleft
         (pseq
             tIndent
-            (pmany1 ( tWan <|> tWeka <|> tMute <|> tKipisi <|> tAnpa <|> tSuli
-            <|> tSama <|> tAla <|> tNanpa <|> tKen <|> tSitelen <|> tLinja
-            <|> tLon <|> tPowe <|> tLi <|> tNi <|> tPali <|> tO <|> tPini
-            <|> tLa <|> tSike <|> tE <|> tPi <|> tKepeken <|> tLit <|> tID)
-            )
+            (pmany1 (
+                tOp <|> tType <|> tKey <|> tBuiltin <|> tOther
+            ))
             (fun (indent, toks) ->
                 match indent with
                 | Some tok when toks.Length = 0 ->

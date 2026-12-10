@@ -28,29 +28,27 @@ let main argv =
 
     // Try parse
     let ast = parse input do_debug
-    0
 
-    (*
     match ast with
     | Some(ast) ->
         // parse sucess! now try eval
-        let ast = 
-            match ast with
-            | Block stmtList -> stmtList
-        let baseEnv = Env(Map.empty, Base)
-        let (results: TLExpr list), (env: Scope) = (evalBlock ast baseEnv)
-        results |> List.map (fun result ->
-            match result with
-            //| Block (exprList) ->
-            //    printfn "exprList: %A" exprList
-            //    printfn "environment: %A" env
-            | Lit (Nanpa n) ->
-                printfn "literal: %d" n
-            | _ ->
-                printfn "?"
-        ) |> ignore
-        0
+        match ast with
+        | PaliDecl(ptype, pname, pargs, Block(stmts)) ->
+            let baseEnv = Env(Map.empty, Base)
+            let (results: TLExpr list), (env: Scope) = (evalBlock stmts baseEnv)
+            results |> List.map (fun result ->
+                match result with
+                //| Block (exprList) ->
+                //    printfn "exprList: %A" exprList
+                //    printfn "environment: %A" env
+                | Lit (Nanpa n) ->
+                    printfn "literal: %d" n
+                | _ ->
+                    printfn "?"
+                ) |> ignore
+            0
+        
     | None ->
         printfn "Invalid program."
         1
-*)
+

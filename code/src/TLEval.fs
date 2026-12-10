@@ -149,18 +149,18 @@ let rec evalStmt (stmt: TLStmt) (scope: Scope) : TLExpr * Scope =
         failwith "TODO"
     | Pini (maybeValue) ->
         failwith "TODO"
-    | La (cond: TLExpr, la: BlockType, anu: option<BlockType>) ->
+    | La (cond: TLExpr, la: TLStmt, anu: option<TLStmt>) ->
         let condVal, _ = evalExpr cond scope
         match condVal with
         | Lit(Ken value) ->
             if value then
                 match la with
-                | Block (stmts) ->
+                | BlockStmt (Block (stmts)) ->
                     let evaled, scope = evalBlock stmts scope
                     evaled |> List.last, scope
             else
                 match anu with
-                | Some(Block stmts) ->
+                | Some(BlockStmt (Block (stmts))) ->
                     let evaled, scope = evalBlock stmts scope
                     evaled |> List.last, scope
                 | None -> Lit(Nanpa 0), scope
@@ -197,4 +197,3 @@ let rec toString (e: TLExpr) : string =
     | Suli (l, r) -> "suli(" + toString(l) + ", " + toString(r) + ")"
     | Sama (l, r) -> "sama(" + toString(l) + ", " + toString(r) + ")"
     | _ -> failwith "TODO"
-
