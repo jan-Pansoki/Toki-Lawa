@@ -6,6 +6,7 @@ This is the code repository for Toki Lawa. It contains the interpreter, specific
 
 ## Usage
 A shell script for running the interpreter is provided in the root directory for convenience. It may be invoked with
+
 `./tl.sh [-dh] <lipu.tl> [args]`
 
 ## Licence
