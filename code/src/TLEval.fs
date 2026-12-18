@@ -3,7 +3,13 @@ module Eval
 open AST
 open System
 
+// debug flag
+let mutable debug = false
+
 // Scope
+let debugPrint (str) =
+    if debug then printfn str else ()
+
 type Scope =
 | Base
 | Env of map: Map<string,TLExpr> * parent: Scope
@@ -37,8 +43,12 @@ let rec evalExpr (expr: TLExpr) : TLExpr =
         | Lit l, Lit r ->
             match l, r with
             | Nanpa lnum, Nanpa rnum -> Lit (Nanpa (lnum + rnum))
+            | LinjaSitelen lstr, LinjaSitelen rstr -> Lit (LinjaSitelen (lstr + rstr))
+            | LinjaSitelen lstr, Nanpa rnum -> Lit (LinjaSitelen (lstr + rnum.ToString()))
+            | Nanpa lnum, LinjaSitelen rstr -> Lit (LinjaSitelen (lnum.ToString() + rstr))
+            | LinjaSitelen lstr, Ken rken -> Lit (LinjaSitelen (lstr + rken.ToString()))
+            | Ken lken, LinjaSitelen rstr -> Lit (LinjaSitelen (lken.ToString() + rstr))
             | _ ->
-                printfn "TODO: non-number add for string concat"
                 failwith "PAKALA: ijo pi wan ni li nanpa ala!"
         | _ ->
             printfn "PAKALA: seme?"
@@ -114,7 +124,6 @@ let rec evalExpr (expr: TLExpr) : TLExpr =
     | Sama (l, r) ->
         let levalExpr = evalExpr l
         let revalExpr = evalExpr r
-        //printfn "comparing %A and %A" levalExpr revalExpr
         match levalExpr, revalExpr with
         | Lit l, Lit r ->
             match l, r with
@@ -131,10 +140,7 @@ let rec evalExpr (expr: TLExpr) : TLExpr =
         | Some(expr), _ -> expr
         | None, _ -> failwith $"PAKALA: ijo pi nimi '{name}' li lon ala."
     | CallExpr (call) ->
-        //printfn "call expr with %A" call
-        //printfn "> scope before call: {%A}" scope
         let expr = evalCall call
-        //printfn "> scope after call: {%A}" scope
         evalExpr expr
 
 and evalBuiltin (name: string) (args: TLExpr list) : option<TLExpr> =
@@ -143,6 +149,12 @@ and evalBuiltin (name: string) (args: TLExpr list) : option<TLExpr> =
         match args.Head with
         | Lit(LinjaSitelen(msg)) -> failwith msg
         | _ -> failwith "PAKALA: pali pakala li wile e linja sitelen lon!"
+    | "toki" ->
+        match args.Head with
+        | Lit(LinjaSitelen(msg)) ->
+            printfn "%s" msg
+            Some(Lit(Nanpa(0)))
+        | _ -> failwith "PAKALA: pali toki li wile e linja sitelen lon!"
     | _ ->
         None
 
@@ -166,7 +178,6 @@ and evalCall (call: CallType) : TLExpr =
                 | Var (_, name) -> name
                 | _ -> failwith "args must be vars")
         | _ ->  // didn't find function...
-            printfn ">>>scope at fail: %A" scope
             failwith $"PAKALA: open pi pali '{name}' li lon ala!"
 
     // now make pairs of keys and values and create a map
@@ -177,8 +188,8 @@ and evalCall (call: CallType) : TLExpr =
     // (callscope parent should be main?)
     let callScope = Env(map, scope)
     // push callScope onto scope stack
-    printfn "call of '%s' on args '%A'" name evals
-    printfn "  >> pushing new scope for call"
+    debugPrint($"call of {name} on args {evals}")
+    //printfn "  >> pushing new scope for call"
     scope <- callScope
     let paliStmt =
         match paliBlocks.TryFind name with
@@ -195,24 +206,23 @@ and evalStmt (stmt: TLStmt) : TLExpr * bool =
         match loc with
         // make sure we have a Var, then go ahead with evalExpruation
         | Var (varType, name) ->
-            printfn "trying to assign %A" name
             // first, extract value
-            printfn "beginning eval"
+            //printfn "beginning eval"
             let value = evalExpr assign
-            printfn "exiting eval"
-            //printfn "got value %A" value
+            //printfn "exiting eval"
+            ////printfn "got value %A" value
             // value should be a literal
             match value with
             | Lit lit ->
-                printfn ">> scope before assign: %A" scope
+                //printfn ">> scope before assign: %A" scope
                 scope <-
                     match scope with
                     | Env(map, p) ->
                         let map = map.Add(name, value)
                         Env (map, p)
                     | Base -> failwith "ae" // this will never happen
-                printfn "  assigning %A = %A" name value
-                printfn ">> scope after assign: %A" scope
+                debugPrint($"assigning {name} = {value}")
+                //printfn ">> scope after assign: %A" scope
                 value, false
             // a non-literal result is not good...
             | result ->
@@ -227,7 +237,7 @@ and evalStmt (stmt: TLStmt) : TLExpr * bool =
                       | Some expr -> (evalExpr expr), true
                       | None -> (Lit (Nanpa 0)), true
         // pini should also pop the scope
-        printfn "  << popping to parent scope with %A" maybeValue
+        //printfn "  << popping to parent scope with %A" maybeValue
         scope <- match scope with Env(_, parent) -> parent
         piniVal
     | La (cond: TLExpr, la: TLStmt, anu: option<TLStmt>) ->
@@ -245,7 +255,7 @@ and evalStmt (stmt: TLStmt) : TLExpr * bool =
                     evalStmt stmt
                 | None -> Lit(Nanpa 0), false
         | _ ->
-            failwith "PAKALA: nimi 'La' li wile taso e ijo Ken li jo ala e ona!"
+            failwith "PAKALA: nimi 'La' li wile e ijo Ken. taso, ona li jo e ijo '{cond}'"
     | Sike (block) ->
         failwith "TODO"
     | PiniSike ->
@@ -274,14 +284,15 @@ and evalBlock (block: BlockType) : TLExpr =
         let result, _ = evalStmt stmt
         result
     | stmt::stmts ->
-        //printfn "evaluating: %A" stmt
+        debugPrint($"evaluating: {stmt}")
         let result, isPini = evalStmt stmt
         if isPini then
-            //printfn "result: %A\nisPini: %A" result isPini
+            debugPrint($"result: {result }\nisPini: {isPini}")
             result
         else evalBlock (Block(stmts))
 
-let evalProgram (stmts: TLStmt list) : TLExpr =
+let evalProgram (stmts: TLStmt list) (args: string list) (do_debug: bool) : TLExpr =
+    debug <- do_debug
     // first go through and setup the global scope
     let rec evalGlobalStmts stmts =
         match stmts with
@@ -290,7 +301,6 @@ let evalProgram (stmts: TLStmt list) : TLExpr =
             evalStmt stmt |> ignore
 
     evalGlobalStmts stmts
-    printfn ">>>scope after global eval: %A" scope
 
     // the final stmt should be the main function
     match List.last stmts with
@@ -301,26 +311,4 @@ let evalProgram (stmts: TLStmt list) : TLExpr =
         // now do execution
         evalBlock block
     | _ -> failwith "PAKALA: sitelen pi toki lawa li wile jo e pali Main lon pini!"
-    
-   // match evalStmt stmts.Head scope with
-   // | expr, scope -> 
-   //     match evalProgram stmts.Tail scope with
-   //     | exprs, scope -> expr :: exprs, scope
 
-let rec toString (e: TLExpr) : string =
-    match e with
-    // literals
-    | Lit t -> match t with
-               | Nanpa n -> string n
-               | Sitelen s -> string s
-               | Linja l -> "linja[]"
-               | _ -> failwith "TODO"
-    // binaries
-    | Wan (l, r) -> "wan(" + toString(l) + ", " + toString(r) + ")"
-    | Weka (l, r) -> "weka(" + toString(l) + ", " + toString(r) + ")"
-    | Mute (l, r) -> "mute(" + toString(l) + ", " + toString(r) + ")"
-    | Kipisi (l, r) -> "kipisi(" + toString(l) + ", " + toString(r) + ")"
-    | Anpa (l, r) -> "anpa(" + toString(l) + ", " + toString(r) + ")"
-    | Suli (l, r) -> "suli(" + toString(l) + ", " + toString(r) + ")"
-    | Sama (l, r) -> "sama(" + toString(l) + ", " + toString(r) + ")"
-    | _ -> failwith "TODO"

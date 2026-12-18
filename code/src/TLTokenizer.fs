@@ -165,7 +165,11 @@ let tLine: Parser<Token list> =
                 | None -> toks
             )
         )
-        pnl
+        (pseq
+            pwsNoNL0
+            pnl
+            id
+        )
         <!> "Line"
 
 let tInput = pleft (pmany0 tLine) peof <!> "Whole file"
@@ -209,5 +213,6 @@ let tokenize (input: string) (doDebug: bool) =
         let tokens = blockify (List.concat tokens)
         if doDebug then printfn "\n\n**** blockify ****\n\n%A" tokens
         Some tokens
-    | Failure(_,_) -> failwith "PAKALA: nimi ike!"
+    | Failure(_,_) ->
+        failwith "PAKALA: nimi ike!"
 

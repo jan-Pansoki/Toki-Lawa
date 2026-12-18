@@ -22,9 +22,10 @@ let main argv =
 
     let input = File.ReadAllText file
 
-    printfn("got input %A") input
     // Check debugging
-    let do_debug = if argv.Length = 2 && argv[1] = "true" then true else false
+    let do_debug = if (argv[argv.Length - 1] = "true") then true else false
+
+    if do_debug then printfn("got input %A") input
 
     // Try parse
     let ast = parse input do_debug
@@ -34,18 +35,18 @@ let main argv =
         // parse sucess! now try eval
         match ast with
         | stmts ->
-            let (result: TLExpr) = (evalProgram stmts)
+            let (result: TLExpr) = (evalProgram stmts [] do_debug)
             match result with
             //| Block (exprList) ->
             //    printfn "exprList: %A" exprList
             //    printfn "environment: %A" env
             | Lit (Nanpa n) ->
-                printfn "literal: %d" n
+                printfn "mi pini kepeken nanpa %d." n
             | _ ->
                 printfn "?"
             0
         
     | None ->
-        printfn "Invalid program."
+        printfn "sitelen ike."
         1
 
