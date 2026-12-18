@@ -10,5 +10,6 @@ A shell script for running the interpreter is provided in the root directory for
 `./tl.sh [-dh] <lipu.tl> [args]`
 
 ## License
-Toki Lawa is distributed under the terms of the [Creative Commons Attribution ShareAlike 4.0 (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/|) license.
+Toki Lawa is distributed under the terms of the [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) license. See [LICENSE-CC_BY-SA](LICENSE-CC_BY-SA) for details.
 
+![Creative Commons ShareAlike permissions](cc-by-sa-4.png)
