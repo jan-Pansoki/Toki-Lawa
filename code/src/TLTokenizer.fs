@@ -127,16 +127,17 @@ let tIndent: Parser<option<Token>> =
                 match indentStack.TryPeek() with
                 | false, _ ->
                     failwith "bad dedent"
-                | true, 0 ->
+                | true, i when i = currIndent ->
                     []
                 | true, _ ->
-                    if currIndent = indentStack.Pop() then []
-                    else DedentTok :: findIndent()
+                    indentStack.Pop() |> ignore
+                    DedentTok :: findIndent()
 
             let toks = findIndent()
             finalDedents <- toks
             Some (DedentToks(toks))
 
+// groupings to keep things sane
 let tOp = tWan <|> tWeka <|> tMute <|> tKipisi <|> tAnpa <|> tSuli <|> tSama <|> tAla
 
 let tType = tNanpa <|> tKen <|> tLinjaSitelen <|> tSitelen <|> tLinja
@@ -147,21 +148,20 @@ let tBuiltin = tPakala <|> tToki
 
 let tOther = tLit <|> tID
 
+// lines to catch indents and newlines
 let tLine: Parser<Token list> =
     pleft
         (pseq
             tIndent
-            (pmany1 (
+            (pmany0 (
                 tOp <|> tType <|> tKey <|> tBuiltin <|> tOther
             ))
             (fun (indent, toks) ->
                 match indent with
-                | Some tok when toks.Length = 0 ->
-                    printfn "no toks but indent: %A" tok
-                    [tok]
-                | Some tok -> match tok with
-                              | DedentToks (dedents) -> dedents @ toks
-                              | _ -> tok :: toks
+                | Some indent when toks.Length = 0 -> [indent]
+                | Some indent -> match indent with
+                                 | DedentToks (dedents) -> dedents @ toks
+                                 | _ -> indent :: toks
                 | None -> toks
             )
         )
@@ -176,7 +176,11 @@ let blockify (toks: Token list) : Token list =
     let mutable lifeAfterDedent : Token list = []
     
     let rec bfy (toks: Token list) : Token list =
+        //if (not (List.isEmpty toks)) then printfn $"bfy: {toks.Head}"
         match toks with
+        // this only exists because i have not implemented dedents well
+        | DedentToks(ds) :: toks ->
+            bfy (ds @ toks)
         | DedentTok :: toks ->
             // if there is a dedent, save the tail and terminate
             lifeAfterDedent <- toks

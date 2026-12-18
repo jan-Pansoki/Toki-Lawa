@@ -59,7 +59,7 @@ and TLExpr =
 | Anpa of BinExpr
 | Suli of BinExpr
 | Sama of BinExpr
-| Var of varType: (string->TLType) * name: string
+| Var of varType: TLType * name: string
 | CallExpr of CallType
 and CallType =
 | Call of name: string * args: (TLExpr list)
@@ -80,7 +80,7 @@ and TLStmt =
 | PiniSike
 | BlockStmt of BlockType
 | BuiltinCall of Token * args: (TLExpr list)
-| PaliDecl of paliType: option<string->TLType> * name: string * args: (TLExpr list) * block: BlockType 
+| PaliDecl of paliType: option<TLType> * name: string * args: (TLExpr list) * block: BlockType 
 
 type Program = TLStmt list
 

@@ -34,18 +34,15 @@ let main argv =
         // parse sucess! now try eval
         match ast with
         | stmts ->
-            let baseEnv = Env(Map.empty, Base)
-            let (results: TLExpr list), (env: Scope) = (evalProgram stmts baseEnv)
-            results |> List.map (fun result ->
-                match result with
-                //| Block (exprList) ->
-                //    printfn "exprList: %A" exprList
-                //    printfn "environment: %A" env
-                | Lit (Nanpa n) ->
-                    printfn "literal: %d" n
-                | _ ->
-                    printfn "?"
-                ) |> ignore
+            let (result: TLExpr) = (evalProgram stmts)
+            match result with
+            //| Block (exprList) ->
+            //    printfn "exprList: %A" exprList
+            //    printfn "environment: %A" env
+            | Lit (Nanpa n) ->
+                printfn "literal: %d" n
+            | _ ->
+                printfn "?"
             0
         
     | None ->

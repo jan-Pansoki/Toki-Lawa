@@ -97,7 +97,20 @@ let pad (p) = pbetween pwsNoNL0 p pwsNoNL0
 
 // *** EXPRESSIONS ***
 
-let pType (tok: Token) : option<string->TLType> =
+let pType (tok: Token) : option<TLType> =
+    match tok with
+    | NanpaTok   -> Some (Nanpa 0)
+    | KenTok     -> Some (Ken false)
+    | LinjaSitelenTok -> Some (LinjaSitelen "")
+    | SitelenTok -> Some (Sitelen '\000')
+    | LinjaTok   -> Some (Linja [||])
+    | IDTok(ID)  ->
+        match tlContext.TryGetValue(ID) with
+        | true, v -> Some (v "")
+        | false, _ -> None
+    | _ -> None
+
+let pTypeLit (tok: Token) : option<string->TLType> =
     match tok with
     | NanpaTok   -> Some tlContext["nanpa"]
     | KenTok     -> Some tlContext["ken"]
@@ -107,8 +120,20 @@ let pType (tok: Token) : option<string->TLType> =
     | IDTok(ID)  ->
         match tlContext.TryGetValue(ID) with
         | true, v -> Some v
-        | false, _ -> failwith $"PAKALA: ijo '{ID}' li lon ala!"
+        | false, _ -> None
     | _ -> None
+
+let setType (t: TLType) (value: string) : TLType =
+    match t with
+    | Nanpa _  -> (tlContext["nanpa"] value)
+    | Ken _    -> (tlContext["ken"] value)
+    | LinjaSitelen _ -> (LinjaSitelen value)
+    | Sitelen _ -> (tlContext["sitelen"] value)
+    | Linja _   -> (tlContext["linja"] value)
+//    | t ->
+//        match tlContext.TryGetValue(ID) with
+//        | true, v -> v value
+//        | false, _ -> failwith $"PAKALA: kulupu ijo '{ID}' li lon ala!"
 
 // *** literals and locations ***
 
@@ -117,12 +142,12 @@ type ExprParser = Token list -> ExprToks
 
 let rec pLocOrLit(toks: Token list): ExprToks =
     match pType(toks.Head) with
-    | Some builder ->
+    | Some tlType ->
         match toks.Tail with
         // literal
         | LitTok str :: toks ->
-            printfn "Success on %A" LitTok
-            Some (Lit (builder str)), toks
+            //printfn "Success on %A" LitTok
+            Some (Lit (setType tlType str)), toks
         | IDTok (ID) :: toks ->
             match toks with
             // array
@@ -136,8 +161,8 @@ let rec pLocOrLit(toks: Token list): ExprToks =
                     failwith "PAKALA: nimi Lon li wile e ma pi insa linja!"
             // var
             | _ ->
-                printfn "Success on %A" (Var(builder, ID))
-                Some (Var (builder, ID)), toks
+                //printfn "Success on %A" (Var(tlType, ID))
+                Some (Var (tlType, ID)), toks
         | _ ->
             // type but no loc or lit...
             let err = "PAKALA: nimi Type li wile e ijo. taso, ijo li lon ala!\n"
@@ -199,7 +224,7 @@ and binaryHelper(head: TLExpr, exprs: (TLExpr * (TLExpr * TLExpr->TLExpr)) list)
 
 // TODO add all primaries
 and pExprPrimary(toks: Token list): ExprToks =
-    printfn "parsing exprPrimary on %A" toks
+    //printfn "parsing exprPrimary on %A" toks
     match pLocOrLit toks with
     | Some expr, toks -> Some expr, toks
     | None, _ ->
@@ -270,7 +295,7 @@ and pCall (toks: Token list): option<CallType> * Token list =
 
     match toks with
     | PaliTok :: IDTok(ID) :: toks ->
-        printfn ("parsing call on %A") toks
+        //printfn ("parsing call on %A") toks
         let args, toks = getArgs toks
         Some (Call (ID, args)), toks
     // also builtin calls
@@ -289,14 +314,14 @@ type StmtParser = Token list -> StmtToks
 // assignment
 let rec pLi(toks: Token list): StmtToks =
     let inToks = toks
-    printfn "parsing pLi on %A" toks
+    //printfn "parsing pLi on %A" toks
     match pLocOrLit toks with
     | None, _ -> None, toks
     | Some (Lit _), toks ->
         failwith "PAKALA: pali Assign li ken sitelen ala tawa ijo awen!"
     | Some (var), toks ->
         // have var
-        printfn "var: %A\ntoks: %A" var toks
+        //printfn "var: %A\ntoks: %A" var toks
         // now looking for li
         match toks with
         | LiTok :: toks ->
@@ -304,14 +329,14 @@ let rec pLi(toks: Token list): StmtToks =
             | Some expr, toks ->
                 Some (Li (var, expr)), toks
             | None, _ ->
-                printfn "failing: %A" toks
+                //printfn "failing: %A" toks
                 failwith "PAKALA: pali Assign ni li jo e ma li jo ala e ijo pi ma!"
         // no li, not li
         | _ -> None, inToks
 
 // o statements
 and poPiniTail(toks: Token list): StmtToks =
-    printfn "attempting oPiniTail on %A" toks
+    //printfn "attempting oPiniTail on %A" toks
     match toks with
     | KepekenTok :: toks ->
         match pExpr toks with
@@ -321,7 +346,7 @@ and poPiniTail(toks: Token list): StmtToks =
     | _ -> None, toks
 
 and poTail(toks: Token list): StmtToks =
-    printfn "attempting oTail on %A" toks
+    //printfn "attempting oTail on %A" toks
     // first check to see if it was a call
     match pCall toks with
     | Some call, toks -> Some(CallStmt(call)), toks
@@ -344,7 +369,7 @@ and poStmt(toks: Token list): StmtToks =
         match poTail toks with
         | Some stmt, toks -> Some stmt, toks
         | None, _ ->
-            printfn "failing: %A" toks
+            //printfn "failing: %A" toks
             failwith "PAKALA: nimi 'O' li wile e nimi pali anu nimi pini anu nimi sike!"
     // no o, not an oStmt
     | _ -> None, toks
@@ -368,7 +393,7 @@ and pLa(origToks: Token list): StmtToks =
         // don't do that
         | _ -> None, toks
 
-    printfn "attempting pLa on %A" origToks
+    //printfn "attempting pLa on %A" origToks
     // first make sure there's an expr
     match pExpr origToks with
     | Some cond, toks ->
@@ -387,11 +412,11 @@ and pLa(origToks: Token list): StmtToks =
 
             // no block?!
             | None, _ ->
-                printfn "failing in pLa: %A" toks
+                //printfn "failing in pLa: %A" toks
                 failwith "PAKALA: nimi La li wile e kulupu nimi Block!"
         // there is an expr but no La, so not a LaStmt
         | _ ->
-            printfn "failed to get pLa\ncond: %A\ntoks: %A" cond toks
+            //printfn "failed to get pLa\ncond: %A\ntoks: %A" cond toks
             None, origToks
     // if there's no expr it's not a La
     | None, _ -> None, origToks
@@ -432,7 +457,7 @@ and pStmt(toks: Token list): StmtToks =
                     | Some decl, toks -> Some decl, toks
                     | None, _ ->
                         // if it's not that then something's wrong
-                        printfn "failing, %A" toks
+                        //printfn "failing, %A" toks
                         failwith "PAKALA: kulupu nimi Stmt ni li seme?"
 
     (*pseq
@@ -480,30 +505,32 @@ and pPaliDecl(toks: Token list): StmtToks =
     match toks with
     // first, the pali keyword
     | PaliTok :: toks ->
-        match pType toks.Head with
         // there might be a type (none is ok too)
-        | funcType ->
-            // now get the rest of the core PaliDecl
-            match toks.Tail with
-            | IDTok(ID) :: toks ->
-                // now get args
-                let args, toks = argHelper toks
-                // now get block
-                match toks with
-                    | LiTok :: NiTok :: toks ->
-                        match pBlock toks with
-                        | Some block, _ ->
-                            // there is a block!
-                            Some(PaliDecl(funcType, ID, args, block)), toks
-                        | None, _ ->
-                            failwith "PAKALA: open pali li wile e kulupu sitelen Block li jo ala e ona!"
-                    | _ ->
-                        // a pali type ID args? but no block
-                        // functionally the same as the None pBlock case
+        let funcType = pType toks.Head
+        let rest = match funcType with
+                   | Some _ -> toks.Tail
+                   | None -> toks
+        // now get the rest of the core PaliDecl
+        match rest with
+        | IDTok(ID) :: toks ->
+            // now get args
+            let args, toks = argHelper toks
+            // now get block
+            match toks with
+                | LiTok :: NiTok :: toks ->
+                    match pBlock toks with
+                    | Some block, toks ->
+                        // there is a block!
+                        Some(PaliDecl(funcType, ID, args, block)), toks
+                    | None, _ ->
                         failwith "PAKALA: open pali li wile e kulupu sitelen Block li jo ala e ona!"
-            | _ ->
-                // just a pali type, no id
-                failwith "PAKALA: open pali li wile e nimi ID!"
+                | _ ->
+                    // a pali type ID args? but no block
+                    // functionally the same as the None pBlock case
+                    failwith "PAKALA: open pali li wile e kulupu sitelen Block li jo ala e ona!"
+        | _ ->
+            // just a pali type, no id
+            failwith "PAKALA: open pali li wile e nimi ID!"
     | _ -> None, toks
 
 let rec grammar (toks: Token list): Program =
@@ -537,6 +564,6 @@ let parse (input: string) (doDebug: bool) =
     match grammar (tokens |> Option.get) with
     | stmts ->
         if doDebug then
-            printfn "pali %A" stmts
+            printfn "mi pana e ni:\n%A" stmts
         Some(stmts)
 
