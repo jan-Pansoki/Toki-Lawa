@@ -1,8 +1,8 @@
 # toki lawa
-*Alex Moon '27, Williams College*
-*jan Pansoki tan ma sona Williams*
 
-This is the code repository for Toki Lawa. It contains the interpreter, specifications, and examples.
+*Alex Moon '27, Williams College | jan Pansoki tan ma sona Williams*
+
+This is the source code repository for Toki Lawa. It contains the interpreter, specifications, and examples.
 
 ## Usage
 A shell script for running the interpreter is provided in the root directory for convenience. It may be invoked with
