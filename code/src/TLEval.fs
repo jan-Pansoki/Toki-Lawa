@@ -291,7 +291,7 @@ and evalBlock (block: BlockType) : TLExpr =
             result
         else evalBlock (Block(stmts))
 
-let evalProgram (stmts: TLStmt list) (args: string list) (do_debug: bool) : TLExpr =
+let evalProgram (stmts: TLStmt list) (args: string array) (do_debug: bool) : TLExpr =
     debug <- do_debug
     // first go through and setup the global scope
     let rec evalGlobalStmts stmts =
@@ -302,12 +302,17 @@ let evalProgram (stmts: TLStmt list) (args: string list) (do_debug: bool) : TLEx
 
     evalGlobalStmts stmts
 
-    // the final stmt should be the main function
+    // the final stmt should be the open function
     match List.last stmts with
-    | PaliDecl(rType, name, args, block) ->
-        if name <> "Main" then
-            failwith "PAKALA: pali pini li jo e nimi 'Main' ala. sitelen pi toki lawa ale li wile e pali Main!"
-        // TODO establish the scope of main with args
+    | PaliDecl(rType, name, _, block) ->
+        if name <> "open" then
+            failwith "PAKALA: pali pini li jo e nimi \"open\" ala. sitelen pi toki lawa ale li wile e pali Main!"
+        // add args to the scope
+        let args = args |> Array.map (fun str -> LinjaSitelen(str))
+        let argc = args.Length
+        scope <- match scope with Env(map, p) -> Env(map.Add("NimiPana",  Lit(Linja(args))), p)
+        scope <- match scope with Env(map, p) -> Env(map.Add("NanpaPana", Lit(Nanpa(argc))), p)
+
         // now do execution
         evalBlock block
     | _ -> failwith "PAKALA: sitelen pi toki lawa li wile jo e pali Main lon pini!"

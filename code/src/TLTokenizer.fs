@@ -4,6 +4,8 @@ open Combinator
 open AST
 open System.Collections.Generic
 
+exception TokenError of string
+
 // Stack for keeping track of indent for blocks
 let indentStack = System.Collections.Generic.Stack<int>()
 // Count to keep track of final dedents
@@ -65,6 +67,8 @@ let tID: Parser<Token> =
         (pmany0 (pletter <|> pdigit))
         (fun (c, cs) -> c::cs |> stringify |> IDTok)
         <!> "ID"
+// main
+let tOpen = tKeyword("open", OpenTok)
 // keyword tokens
 let tLi: Parser<Token> =
     tKeyword ("li", LiTok)
@@ -126,7 +130,7 @@ let tIndent: Parser<option<Token>> =
             let rec findIndent() : Token list =
                 match indentStack.TryPeek() with
                 | false, _ ->
-                    failwith "bad dedent"
+                    raise(TokenError("PAKALA: weka pi poka open ni li ike."))
                 | true, i when i = currIndent ->
                     []
                 | true, _ ->
@@ -148,13 +152,14 @@ let tBuiltin = tPakala <|> tToki
 
 let tOther = tLit <|> tID
 
+
 // lines to catch indents and newlines
 let tLine: Parser<Token list> =
     pleft
         (pseq
             tIndent
             (pmany0 (
-                tOp <|> tType <|> tKey <|> tBuiltin <|> tOther
+                tOpen <|> tOp <|> tType <|> tKey <|> tBuiltin <|> tOther
             ))
             (fun (indent, toks) ->
                 match indent with
@@ -214,5 +219,5 @@ let tokenize (input: string) (doDebug: bool) =
         if doDebug then printfn "\n\n**** blockify ****\n\n%A" tokens
         Some tokens
     | Failure(_,_) ->
-        failwith "PAKALA: nimi ike!"
+        raise(TokenError("PAKALA: nimi ike!"))
 

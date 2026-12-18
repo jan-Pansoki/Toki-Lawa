@@ -1,7 +1,7 @@
 #!/bin/bash
 
 usage () {
-    echo "usage: ./tl.sh [-dh] <source.tl> <args>"
+    echo "pali: ./tl.sh [-dh] <lipu.tl> [args]"
 }
 
 # adapted from https://stackoverflow.com/a/14203146
@@ -18,7 +18,7 @@ while [[ $# -gt 0 ]]; do
             exit 0
             ;;
         -*|--*)
-            echo "Unknown option $1"
+            echo "nimi nasa $1"
             usage
             exit 1
             ;;
@@ -31,7 +31,7 @@ done
 set -- "${POSITIONAL_ARGS[@]}"
 
 if [[ $# -lt 1 ]] ; then
-    echo "Insufficient arguments."
+    echo "nanpa nimi li lili."
     usage
     exit 1
 fi
@@ -44,7 +44,7 @@ echo "TL SOURCE  = ${SOURCEFILE}"
 echo "ARGS       = ${ARGS}"
 
 if [[ ! -e "$SOURCEFILE" ]] ; then
-    echo "File '$SOURCEFILE' does not exist."
+    echo "lipu '$SOURCEFILE' li lon ala!"
     exit 1
 fi
 

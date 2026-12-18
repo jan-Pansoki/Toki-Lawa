@@ -177,27 +177,29 @@ Observe that loops require a break statement ad will otherwise repeat infinitely
 An obvious first step to programming in Toki Lawa is to first know Toki Pona.
 \\
 
-After one has acquired a working vocabulary in Toki Pona, the primitives are as follows:
+After one has acquired a working vocabulary in Toki Pona, the primitives are
 \begin{itemize}
-    \item \texttt{nanpa}, the integer type
-    \item \texttt{ken}, the boolean type
-    \item \texttt{sitelen}, the character type
-    \item \texttt{linja <type>}, the array type
+    \item \texttt{nanpa}, the integer type;
+    \item \texttt{ken}, the boolean type;
+    \item \texttt{sitelen}, the character type; and
+    \item \texttt{linja <type>}, the array type.
 \end{itemize}
-
-There are not manny primitives at present. This may change.
 \\
 
-The operators are as follows:
+The operators are
 \begin{itemize}
-    \item \texttt{<nanpa> wan <nanpa>}, addition
-    \item \texttt{<nanpa> weka <nanpa>}, subtraction
-    \item \texttt{<nanpa> kipisi <nanpa>}, division
-    \item \texttt{<nanpa> mute <nanpa>}, multiplication
-    \item \texttt{<nanpa> li anpa <nanpa>}, less than
-    \item \texttt{<nanpa> li suli <nanpa>}, greater than
-    \item \texttt{<nanpa> li sama <nanpa>}, equal to
+    \item \texttt{<nanpa> wan <nanpa>}, addition;
+    \item \texttt{<nanpa> weka <nanpa>}, subtraction;
+    \item \texttt{<nanpa> kipisi <nanpa>}, division;
+    \item \texttt{<nanpa> mute <nanpa>}, multiplication;
+    \item \texttt{<nanpa> li anpa <nanpa>}, less than;
+    \item \texttt{<nanpa> li suli <nanpa>}, greater than; and
+    \item \texttt{<nanpa> li sama <nanpa>}, equal to.
 \end{itemize}
+\\
+
+Operators can only be used on integers, with the exception of \texttt{wan}, which can also be used for string concatenation.
+\\
 
 There are many keywords. They will be enumerated in the formal syntax.
 
@@ -246,6 +248,7 @@ There are many keywords. They will be enumerated in the formal syntax.
 
 There are only a few primitive types, much like in C: \texttt{nanpa} (integer), \texttt{sitelen} (character), \texttt{ken} (bool), and \texttt{linja} (array).
 The Toki Pona word \textit{linja} literally means ``string" or ``flexible thing," making it a natural choice for an array type, which is flexible in composition and consisting of ``strung-together" elements.
+For ease of implementation, I have elected to represent a \texttt{linja sitelen}, or a ``string of characters," as an F# string.
 \\
 
 combining forms

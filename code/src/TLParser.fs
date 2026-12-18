@@ -5,6 +5,8 @@ open Tokenizer
 open AST
 open System.Collections.Generic
 
+exception ParseError of string
+
 (*
  *  program   ::= funcDecl*
  *  funcDecl  ::= pali [type] ID (kepeken formal)* li ni:
@@ -130,10 +132,6 @@ let setType (t: TLType) (value: string) : TLType =
     | LinjaSitelen _ -> (LinjaSitelen value)
     | Sitelen _ -> (tlContext["sitelen"] value)
     | Linja _   -> (tlContext["linja"] value)
-//    | t ->
-//        match tlContext.TryGetValue(ID) with
-//        | true, v -> v value
-//        | false, _ -> failwith $"PAKALA: kulupu ijo '{ID}' li lon ala!"
 
 // *** literals and locations ***
 
@@ -158,16 +156,14 @@ let rec pLocOrLit(toks: Token list): ExprToks =
                     failwith "TODO: array locations"
                 | None, _ ->
                     // expected an expression
-                    failwith "PAKALA: nimi Lon li wile e ma pi insa linja!"
+                    raise(ParseError("PAKALA: nimi Lon li wile e ma pi insa linja!"))
             // var
             | _ ->
                 //printfn "Success on %A" (Var(tlType, ID))
                 Some (Var (tlType, ID)), toks
         | _ ->
             // type but no loc or lit...
-            let err = "PAKALA: nimi Type li wile e ijo. taso, ijo li lon ala!\n"
-                        + $"   ma pakala la, kulupu nimi li ni:\n   {toks}"
-            failwith err
+            raise(ParseError($"PAKALA: nimi kulupu ijo li wile e ijo. taso, ijo li lon ala!\n   ma pakala la, kulupu nimi li ni:\n   {toks}"))
     | None -> None, toks
 
 // call expr
@@ -179,7 +175,7 @@ and pCallExpr(toks: Token list): ExprToks =
         | Some call, toks ->
             Some(CallExpr(call)), toks
         | None, _ ->
-            failwith "PAKALA: linja nimi 'pini pi ni' li wile e o pi pali seme!"
+            raise(ParseError($"PAKALA: linja nimi 'pini pi ni' li wile e o pi pali seme!"))
     | _ -> None, toks
 
 // binops
@@ -242,7 +238,7 @@ and pBinopHelper(subexprHelper: Token list -> option<TLExpr> * Token list,
             // if there isn't another op then that's the end of this expr
             | Some exprBuilder, toks ->
                 match subexprHelper toks with
-                | None, _ -> failwith "PAKALA: nimi pali ni li wile e ijo tu!"
+                | None, _ -> raise(ParseError("PAKALA: nimi pali ni li wile e ijo tu!"))
                 | Some eR, toks ->
                     match helper(toks) with
                     | [], toks -> [eR, exprBuilder], toks
@@ -276,7 +272,7 @@ and pCall (toks: Token list): option<CallType> * Token list =
                 | exprs, toks -> expr :: exprs, toks
             | None, _ ->
                 // e followed by no in this context is bad grammar
-                failwith "PAKALA: nimi E ni li wile e ijo li jo ala e ona!"
+                raise(ParseError("PAKALA: nimi E ni li wile e ijo li jo ala e ona!"))
         // otherwise we're just at the end of the args
         | _ -> [], toks
 
@@ -290,7 +286,7 @@ and pCall (toks: Token list): option<CallType> * Token list =
                 | [], toks -> [expr], toks
                 | exprs, toks -> expr :: exprs, toks
             | None, _ ->
-                failwith "PAKALA: nimi Kepeken ni li wile e ijo li jo ala e ona!"
+                raise(ParseError("PAKALA: nimi Kepeken ni li wile e ijo li jo ala e ona!"))
         | _ -> [], toks
 
     match toks with
@@ -318,7 +314,7 @@ let rec pLi(toks: Token list): StmtToks =
     match pLocOrLit toks with
     | None, _ -> None, toks
     | Some (Lit _), toks ->
-        failwith "PAKALA: pali Assign li ken sitelen ala tawa ijo awen!"
+        raise(ParseError("PAKALA: pali Assign li ken sitelen ala tawa ijo awen!"))
     | Some (var), toks ->
         // have var
         //printfn "var: %A\ntoks: %A" var toks
@@ -330,7 +326,7 @@ let rec pLi(toks: Token list): StmtToks =
                 Some (Li (var, expr)), toks
             | None, _ ->
                 //printfn "failing: %A" toks
-                failwith "PAKALA: pali Assign ni li jo e ma li jo ala e ijo pi ma!"
+                raise(ParseError("PAKALA: pali Assign ni li jo e ma li jo ala e ijo pi ma!"))
         // no li, not li
         | _ -> None, inToks
 
@@ -341,7 +337,7 @@ and poPiniTail(toks: Token list): StmtToks =
     | KepekenTok :: toks ->
         match pExpr toks with
         | Some exprOption, toks -> Some (Pini(Some exprOption)), toks
-        | None, _ -> failwith "TODO write better failure here"
+        | None, _ -> raise(ParseError("PAKALA: nimi kepeken li wile e ijo seme li jo ala e ona!"))
     | ETok :: SikeTok :: toks -> Some PiniSike, toks
     | _ -> None, toks
 
@@ -358,7 +354,7 @@ and poTail(toks: Token list): StmtToks =
         | SikeTok :: ETok :: NiTok :: toks ->
             match pBlock toks with
             | Some block, toks -> Some(Sike(block)), toks
-            | None, _ -> failwith "PAKALA: nimi sike ni li wile e kulupu nimi Block!"
+            | None, _ -> raise(ParseError("PAKALA: nimi sike ni li wile e kulupu nimi Block!"))
         // if it wasn't any of that it wasn't an oTail
         | _ -> None, toks
 
@@ -370,7 +366,7 @@ and poStmt(toks: Token list): StmtToks =
         | Some stmt, toks -> Some stmt, toks
         | None, _ ->
             //printfn "failing: %A" toks
-            failwith "PAKALA: nimi 'O' li wile e nimi pali anu nimi pini anu nimi sike!"
+            raise(ParseError("PAKALA: nimi 'O' li wile e nimi pali anu nimi pini anu nimi sike!"))
     // no o, not an oStmt
     | _ -> None, toks
 
@@ -389,7 +385,7 @@ and pLa(origToks: Token list): StmtToks =
                 Some stmt, toks
             | None, _ ->
                 // otherwise malformed else
-                failwith "PAKALA: nimi Anu li wile e kulupu Stmt li jo ala e ona!"
+                raise(ParseError("PAKALA: nimi Anu li wile e kulupu Stmt li jo ala e ona!"))
         // don't do that
         | _ -> None, toks
 
@@ -405,33 +401,14 @@ and pLa(origToks: Token list): StmtToks =
             | Some laStmt, toks ->
                 let anuBlock, toks = anuHelper toks
                 Some(La (cond, laStmt, anuBlock)), toks
-(*
- * An if-else needs to be greedy. We therefore need to find the final AnuTok
- * and 
- *)
-
             // no block?!
             | None, _ ->
-                //printfn "failing in pLa: %A" toks
-                failwith "PAKALA: nimi La li wile e kulupu nimi Block!"
+                raise(ParseError("PAKALA: nimi La li wile e kulupu nimi Block!"))
         // there is an expr but no La, so not a LaStmt
         | _ ->
-            //printfn "failed to get pLa\ncond: %A\ntoks: %A" cond toks
             None, origToks
     // if there's no expr it's not a La
     | None, _ -> None, origToks
-
-(*    pseq
-        (pseq
-            (pleft
-                pExpr
-                (pad(pstr "la,")))
-            pBlock
-            (fun (cond: TLExpr, block: BlockType) ->
-                fun (anu: option<BlockType>) -> La (cond, block, anu)))
-        (((pright (pad(pstr "anu")) pBlock) |>> Some) <|> presult option<BlockType>.None)
-        (fun (builder, anu) -> builder anu)
-        *)
 
 and pStmt(toks: Token list): StmtToks =
     // make sure it is not empty
@@ -458,16 +435,7 @@ and pStmt(toks: Token list): StmtToks =
                     | None, _ ->
                         // if it's not that then something's wrong
                         //printfn "failing, %A" toks
-                        failwith "PAKALA: kulupu nimi Stmt ni li seme?"
-
-    (*pseq
-        pIndent
-        (pLi <|> poStmt)
-        (fun (currIndent, stmt) ->
-            failwith "TODO"
-        )
-    <!> "stmt"
-    *)
+                        raise(ParseError("PAKALA: kulupu nimi Stmt ni li seme?"))
 
 and pBlock(toks: Token list): option<BlockType> * Token list=
     match toks with
@@ -494,10 +462,10 @@ and pPaliDecl(toks: Token list): StmtToks =
                     | args, toks -> Var(argType, ID) :: args, toks
                 | _ ->
                     // type with no ID
-                    failwith "PAKALA: nimi kulupu li wile e nimi ijo!"
+                    raise(ParseError("PAKALA: nimi kulupu li wile e nimi ijo!"))
             // kepeken with no type
             | None ->
-                failwith "PAKALA: nimi kepeken li wile e nimi kulupu!"
+                raise(ParseError("PAKALA: nimi kepeken li wile e nimi kulupu!"))
         // no kepeken
         | _ ->
             [], toks
@@ -511,26 +479,28 @@ and pPaliDecl(toks: Token list): StmtToks =
                    | Some _ -> toks.Tail
                    | None -> toks
         // now get the rest of the core PaliDecl
-        match rest with
-        | IDTok(ID) :: toks ->
-            // now get args
-            let args, toks = argHelper toks
-            // now get block
-            match toks with
-                | LiTok :: NiTok :: toks ->
-                    match pBlock toks with
-                    | Some block, toks ->
-                        // there is a block!
-                        Some(PaliDecl(funcType, ID, args, block)), toks
-                    | None, _ ->
-                        failwith "PAKALA: open pali li wile e kulupu sitelen Block li jo ala e ona!"
-                | _ ->
-                    // a pali type ID args? but no block
-                    // functionally the same as the None pBlock case
-                    failwith "PAKALA: open pali li wile e kulupu sitelen Block li jo ala e ona!"
+        let name, toks = match rest with
+                         | IDTok(ID) :: toks -> ID, toks
+                         | OpenTok :: toks -> "open", toks
+                         | _ ->
+                             // just a pali type, no id
+                             raise(ParseError("PAKALA: open pali li wile e nimi ID!"))
+        // now get args
+        let args, toks = argHelper toks
+        // now get block
+        match toks with
+        | LiTok :: NiTok :: toks ->
+            match pBlock toks with
+            | Some block, toks ->
+                // there is a block!
+                Some(PaliDecl(funcType, name, args, block)), toks
+            | None, _ ->
+                // missing block
+                raise(ParseError("PAKALA: open pali li wile e kulupu sitelen Block li jo ala e ona!"))
         | _ ->
-            // just a pali type, no id
-            failwith "PAKALA: open pali li wile e nimi ID!"
+                // a pali type ID args? but no block
+                // functionally the same as the None pBlock case
+                raise(ParseError("PAKALA: open pali li wile e kulupu sitelen Block li jo ala e ona!"))
     | _ -> None, toks
 
 let rec grammar (toks: Token list): Program =
@@ -540,7 +510,7 @@ let rec grammar (toks: Token list): Program =
         | stmts -> stmt :: stmts
     | None, toks ->
         if toks.Length <> 0 then
-            failwith "PAKALA: ilo toki li ken ala moku e nimi ale."
+            raise(ParseError("PAKALA: ilo toki li ken ala moku e nimi ale."))
         else
             []
 
@@ -557,7 +527,7 @@ let parse (input: string) (doDebug: bool) =
         match s with
         | "lon" -> true
         | "powe" -> false
-        | _ -> failwith "PAKALA: ijo ken li wile taso e nimi 'lon' anu 'powe'!")))
+        | _ -> raise(ParseError("PAKALA: ijo ken li wile taso e nimi 'lon' anu nimi 'powe'!")))))
     //printfn "%A" tlContext.Keys
     // parsing tokens
 

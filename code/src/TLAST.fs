@@ -41,6 +41,8 @@ type Token =
 | DedentTok
 | DedentToks of Token list
 | BlockTok of Token list
+// special token for open
+| OpenTok
 
 type TLType =
 | Nanpa of int
