@@ -325,7 +325,7 @@ let rec pLi(toks: Token list): StmtToks =
             | Some expr, toks ->
                 Some (Li (var, expr)), toks
             | None, _ ->
-                //printfn "failing: %A" toks
+                printfn "failing: %A" toks
                 raise(ParseError("PAKALA: pali Assign ni li jo e ma li jo ala e ijo pi ma!"))
         // no li, not li
         | _ -> None, inToks
